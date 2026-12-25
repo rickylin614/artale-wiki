@@ -4,10 +4,23 @@ test('snapshot relationships and official coverage are consistent',async()=>{
  const load=n=>JSON.parse(fs.readFileSync(`data/${n}.json`));const monsters=load('monsters'),ids=new Set(monsters.map(m=>m.id));
  expect(ids.size).toBe(monsters.length);
  for(const name of ['maps','items'])for(const row of load(name))for(const id of row.monsters)expect(ids.has(id)).toBeTruthy();
- const jobs=load('skills');expect(jobs).toHaveLength(17);for(const job of jobs){expect(job.official).toMatch(/^https:\/\/artale.live\//);expect(job.skills.length).toBeGreaterThan(10);for(const skill of job.skills){expect(skill.max).toBeGreaterThan(0);for(const t of skill.tables)for(const r of t.rows)expect(Array.isArray(r)).toBeTruthy();}}
+ const jobs=load('skills');expect(jobs).toHaveLength(19);for(const job of jobs){if(!['Beginner','Noblesse'].includes(job.id)){expect(job.official).toMatch(/^https:\/\/artale.live\//);expect(job.skills.length).toBeGreaterThan(10);}else expect(job.skills).toHaveLength(3);for(const skill of job.skills){expect(skill.max).toBeGreaterThan(0);for(const t of skill.tables)for(const r of t.rows)expect(Array.isArray(r)).toBeTruthy();expect(skill.levelCoverage.total).toBe(skill.max);}}
  for(const a of load('articles')){expect(['攻略','問題']).toContain(a.type);expect(a.updated>='2026-06-28').toBeTruthy();}
  for(const m of monsters)if(!m.resistanceCode)expect(m.resistanceStatus).toBe('unknown');
  expect(load('guides').guides.some(g=>g.id==='funded-fish')).toBeTruthy();
+});
+test('every skill exposes every level with explicit coverage and no inferred gaps',async({page})=>{
+ await page.goto('/#skills?family='+encodeURIComponent('法師')+'&job='+encodeURIComponent('烈焰巫師')+'&tier=1');await page.locator('.skill-card').filter({hasText:'火牢術'}).click();
+ await expect(page.getByRole('group',{name:'技能等級'}).getByRole('button')).toHaveCount(20);await expect(page.locator('.skill-level-table tbody tr')).toHaveCount(20);await expect(page.locator('#level-inspector')).toContainText('Lv. 1 效果');
+ await expect(page.locator('#level-inspector')).toContainText('基礎攻擊力');await expect(page.locator('#level-inspector .current-value').first()).toHaveText('10');await page.getByRole('button',{name:'Lv. 20',exact:true}).click();await expect(page.locator('#level-inspector .current-value').first()).toHaveText('20');await expect(page.locator('#level-inspector')).toContainText('300秒');
+ await page.reload();await expect(page.getByRole('button',{name:'Lv. 20',exact:true})).toHaveAttribute('aria-pressed','true');await expect(page.locator('#level-inspector')).toContainText('Lv. 20 效果');
+ await page.goto('/#skills?family='+encodeURIComponent('法師')+'&job='+encodeURIComponent('烈焰巫師')+'&tier=2');await page.locator('.skill-card').filter({hasText:'自然力重置'}).click();await page.getByRole('button',{name:'Lv. 2',exact:true}).click();await expect(page.locator('#level-inspector')).toContainText('尚無可確認');await expect(page.locator('.skill-level-table tbody tr')).toHaveCount(20);await expect(page.locator('#level-inspector .current-value')).toHaveCount(0);
+ await page.goto('/#skills?family='+encodeURIComponent('初心者')+'&job='+encodeURIComponent('初心者'));await expect(page.locator('.skill-card')).toHaveCount(3);await page.locator('.skill-card').filter({hasText:'嫩寶丟擲術'}).click();await page.getByRole('button',{name:'Lv. 3',exact:true}).click();await expect(page.locator('#level-inspector')).toContainText('傷害: 40');await expect(page.locator('.skill-level-table tbody tr')).toHaveCount(3);
+});
+test('a selected class lists all its stages without hiding later skills behind pagination',async({page})=>{
+ await page.goto('/#skills?family='+encodeURIComponent('劍士')+'&job='+encodeURIComponent('英雄'));await expect(page.locator('.skill-stage')).toHaveCount(4);await expect(page.locator('.pagination')).toHaveCount(0);await expect(page.getByRole('heading',{name:'四轉技能',exact:true})).toBeVisible();
+ const data=JSON.parse(fs.readFileSync('data/skills.json'));await expect(page.locator('.skill-card')).toHaveCount(data.find(j=>j.id==='Hero').skills.length);
+ await page.setViewportSize({width:360,height:800});await page.locator('.skill-card').first().click();await page.getByRole('group',{name:'技能等級'}).waitFor();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
 });
 test('search, reverse links, direct detail and unknown resistances',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));

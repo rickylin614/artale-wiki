@@ -1,7 +1,9 @@
 import {mkdir,readFile,writeFile,stat} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import {parse} from 'acorn';
 import * as cheerio from 'cheerio';
+import {readDataConstant,readNestedDataValue} from './source-data.mjs';
+import {extractOfficialPanels} from './official-skill-panels.mjs';
+import {levelCoverage} from '../skill-levels.mjs';
 const offline=process.argv.includes('--offline');
 const stamp=new Date().toISOString();
 await mkdir('.cache',{recursive:true});await mkdir('data',{recursive:true});
@@ -14,16 +16,7 @@ async function fetchText(url){
  receipts.push({url,sha256:createHash('sha256').update(text).digest('hex'),bytes:Buffer.byteLength(text),retrievedAt});return text;
 }
 const save=async(n,v)=>writeFile('data/'+n+'.json',JSON.stringify(v));
-// Read only literal syntax. Source JavaScript is never executed.
-function literal(n){
- if(n.type==='Literal')return n.value;
- if(n.type==='ObjectExpression')return Object.fromEntries(n.properties.map(p=>[p.key.name??p.key.value,literal(p.value)]));
- if(n.type==='ArrayExpression')return n.elements.map(x=>x?literal(x):null);
- if(n.type==='UnaryExpression'&&n.operator==='-')return -literal(n.argument);
- // Computed values are deliberately omitted rather than running downloaded code.
- return null;
-}
-function declaration(src,name){const a=parse(src,{ecmaVersion:'latest'});for(const st of a.body)if(st.type==='VariableDeclaration')for(const d of st.declarations)if(d.id.name===name)return literal(d.init);throw Error('Missing '+name);}
+function declaration(src,name){return readDataConstant(src,name);}
 const dropRoot='https://a2983456456.github.io/artale-drop/';
 const raw={};for(const n of ['mob','drop_data','map','area','alias','item'])raw[n]=JSON.parse(await fetchText(dropRoot+n+'.json'));
 function resistance(code){
@@ -66,29 +59,44 @@ const jobs=[];
 for(const [job,data]of Object.entries(base)){
  const en=job.match(/\(([^)]+)\)/)?.[1];const name=job.split(' (')[0];
  const skills=[];for(const [stage,arr]of Object.entries(data.skills))for(const s of arr){skills.push({id:s.id,name:s.name,tier:data.jobStagesOrder?.indexOf(stage)??null,max:s.maxLevel,pre:s.preRequisite||{},levels:(s.levels||[]).map(l=>l?.effect||null),status:'baseline',source:skillRoot+'index.html',tables:[]});}
- for(const s of adv[job]||[]){let ix=skills.findIndex(x=>x.name===(s.oldName||s.name));if(s.deleted){if(ix>=0)skills.splice(ix,1);continue;}let target=ix>=0?skills[ix]:{id:s.pid,name:s.name,tier:s.tier,max:s.max,pre:{},tables:[]};target.name=s.name;target.max=s.max||target.max;target.tier=s.tier||target.tier;target.levels=Array.from({length:target.max+1},(_,lv)=>lv?((s.panels||[]).flatMap(p=>(p.stats||[]).filter(x=>!x.removed).map(st=>{let v=st.after?.[lv-(p.from||1)];return v==null?null:st.label+': '+v+(st.unit||'');})).filter(Boolean).join('；')||null):null);target.status='patch-source';target.source=skillRoot+'index.html';target.rangeOnly=s.rangeOnly||[];if(ix<0)skills.push(target);}
+ for(const s of adv[job]||[]){let ix=skills.findIndex(x=>x.name===(s.oldName||s.name));if(s.deleted){if(ix>=0)skills.splice(ix,1);continue;}let target=ix>=0?skills[ix]:{id:s.pid,name:s.name,tier:s.tier,max:s.max,pre:{},tables:[]};target.name=s.name;target.gameId=s.pid;target.max=s.max||target.max;target.tier=s.tier||target.tier;target.baseLevels=target.levels||[];target.levels=Array.from({length:target.max+1},(_,lv)=>lv?((s.panels||[]).flatMap(p=>(p.stats||[]).filter(x=>!x.removed).map(st=>{let v=st.after?.[lv-(p.from||1)];return v==null?null:st.label+': '+v+(st.unit||'');})).filter(Boolean).join('；')||target.baseLevels[lv]||null):null);target.status='patch-source';target.source=skillRoot+'index.html';target.rangeOnly=s.rangeOnly||[];if(ix<0)skills.push(target);}
  jobs.push({id:en||name,name,skills});
 }
-for(const [en,j]of Object.entries(cyg)){jobs.push({id:en,name:j.zh,skills:j.skills.map(s=>({id:s.pid,name:s.name,tier:s.tier,max:s.maxLevel,pre:s.pre?{[s.pre[0]]:s.pre[1]}:{},levels:[],status:'patch-source',source:skillRoot+'index.html',tables:[]}))});}
+for(const [en,j]of Object.entries(cyg)){jobs.push({id:en,name:j.zh,skills:j.skills.map(s=>({id:s.pid,name:s.name,tier:s.tier,max:s.maxLevel,pre:s.pre?{[s.pre[0]]:s.pre[1]}:{},levels:[null,...Array.from({length:s.maxLevel},(_,i)=>(s.stats||[]).map(([label,values])=>values[i]==null||values[i]==='無'?null:label+': '+values[i]).filter(Boolean).join('；')||null)],status:'patch-source',source:skillRoot+'index.html',tables:[]}))});}
 for(const job of jobs){
  let path=officialLinks.get(job.name);if(!path&&job.name==='火毒大魔導')path=officialLinks.get('大魔導士（火、毒）');if(!path&&job.name==='冰雷大魔導')path=officialLinks.get('大魔導士（冰、雷）');
  if(!path){console.log('Missing official nav',job.name);continue;}
- const url=new URL(path,'https://artale.live').href;const $=cheerio.load(url===firstURL?first:await fetchText(url));
+ const url=new URL(path,'https://artale.live').href;const html=url===firstURL?first:await fetchText(url);const $=cheerio.load(html);const panels=extractOfficialPanels(html);
  job.official=url;
  $('article[id^="skill-"]').each((i,e)=>{
-  const el=$(e),name=el.find('h4').first().text().trim();if(!name)return;
-  const tag=el.find('header').first().text();let skill=job.skills.find(s=>s.name===name);
+  const el=$(e),heading=el.find('h4').first().text().trim(),name=heading.split('→').at(-1).trim();if(!name)return;
+  const tag=el.find('header').first().text();let skill=job.skills.find(s=>s.gameId===el.attr('id').replace('skill-',''))||job.skills.find(s=>s.name===name);
   if(/刪除/.test(tag)){job.skills=job.skills.filter(s=>s.name!==name);return;}
   if(!skill){skill={id:el.attr('id'),name,levels:[],pre:{},tables:[]};job.skills.push(skill);}
   skill.max=Number(tag.match(/最高等級\s*:\s*(\d+)/)?.[1])||skill.max;
   const stage=el.closest('section').find('h3').first().text();skill.tier=({ '1轉':1,'一轉':1,'二轉':2,'三轉':3,'四轉':4 })[stage.trim()]||skill.tier;
   skill.status='official';skill.source=url;skill.tables=[];
+  skill.gameId=el.attr('id').replace('skill-','');skill.officialPanels=panels.get(el.attr('id'))||[];
   el.find('table').each((i,t)=>{const table=$(t);const headers=table.find('thead th').map((i,x)=>$(x).text().trim()).get();const rows=[];table.find('tbody tr').each((i,row)=>rows.push($(row).children('th,td').map((i,x)=>$(x).text().trim()).get()));if(rows.length)skill.tables.push({headers,rows});});
   // Official HTML only renders the selected maximum level. Never interpolate the other levels.
   skill.officialMaxOnly=true;
  });
 }
+// Shared skills use the simulator's explicit same-name/same-cap rule; conflicting
+// candidates remain blank. These are references, not official verification.
+const explorerSkills=jobs.slice(0,12).flatMap(j=>j.skills.map(s=>({...s,owner:j.id})));
+for(const job of jobs.slice(12))for(const skill of job.skills)if(!skill.levels?.some(Boolean)){
+ let candidates=explorerSkills.filter(s=>s.name===skill.name&&s.max===skill.max&&(s.levels?.some(Boolean)||s.baseLevels?.some(Boolean)));
+ const signature=s=>JSON.stringify(s.levels?.some(Boolean)?s.levels:s.baseLevels);
+ if(new Set(candidates.map(signature)).size>1){const preference=({'WindBreaker|替身術':'Bowmaster','Striker|衝鋒':'Buccaneer'})[job.id+'|'+skill.name];candidates=candidates.filter(s=>s.owner===preference);}
+ if(candidates.length){const source=candidates[0];skill.levels=source.levels?.some(Boolean)?source.levels:source.baseLevels;skill.referenceNote='同名共用技能參考；需核對當前遊戲版本。';}
+}
+const beginnerText=await fetchText(skillRoot+'official-beginner.js');
+const beginner=[readNestedDataValue(beginnerText,'addBeginnerSkills','SNAIL'),readNestedDataValue(beginnerText,'addBeginnerSkills','NIMBLE'),readNestedDataValue(beginnerText,'addBeginnerSkills','recovery',['恢復'])];
+for(const [id,name]of[['Beginner','初心者'],['Noblesse','貴族']])jobs.push({id,name,skills:beginner.map(s=>({id:s.id,name:s.name,tier:0,max:s.maxLevel,pre:{},levels:s.levels.map(l=>l?.effect||null),status:'baseline',source:skillRoot+'index.html',tables:[]}))});
+for(const job of jobs)for(const skill of job.skills){skill.levelCoverage=levelCoverage(skill);delete skill.officialMaxOnly;}
 await save('skills',jobs);
+await save('skill-coverage',{generatedAt:stamp,referencePage:'https://kafuffu20.com/artale/skills/',note:'參考頁只作操作方式與補充查詢，不批次匯入。官方逐級陣列與既有來源的參考數值分開記載。',jobs:jobs.map(job=>({id:job.id,name:job.name,skills:job.skills.length,totalLevels:job.skills.reduce((n,s)=>n+s.max,0),availableLevels:job.skills.reduce((n,s)=>n+s.levelCoverage.available,0),officialLevels:job.skills.reduce((n,s)=>n+s.levelCoverage.official,0),missing:job.skills.filter(s=>s.levelCoverage.missing.length).map(s=>({id:s.id,name:s.name,levels:s.levelCoverage.missing,source:s.source}))}))});
 // Legacy facts stay separate from Artale records and never become leveling recommendations.
 const legacy=[];
 for(let i=1;i<=18;i++){
@@ -98,4 +106,5 @@ for(let i=1;i<=18;i++){
 }
 await save('legacy',legacy);
 const stats={monsters:monsters.length,withDrops:monsters.filter(m=>m.drops.length).length,items:Object.keys(items).length,maps:Object.keys(maps).length,jobs:jobs.length,skills:jobs.reduce((n,j)=>n+j.skills.length,0),officialSkills:jobs.reduce((n,j)=>n+j.skills.filter(s=>s.status==='official').length,0),legacy:legacy.length,unknownResistance:monsters.filter(m=>m.resistanceStatus==='unknown').length};
+stats.skillLevels=jobs.reduce((n,j)=>n+j.skills.reduce((m,s)=>m+s.max,0),0);stats.availableSkillLevels=jobs.reduce((n,j)=>n+j.skills.reduce((m,s)=>m+s.levelCoverage.available,0),0);stats.officialSkillLevels=jobs.reduce((n,j)=>n+j.skills.reduce((m,s)=>m+s.levelCoverage.official,0),0);
 await save('manifest',{schema:1,collectedAt:receipts.map(r=>r.retrievedAt).sort().at(-1),generatedAt:stamp,offline,stats,sources:receipts});console.log(stats);

@@ -331,3 +331,83 @@ button:active, .button:active { transform: translateY(2px) scale(.97); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* Skill facts: one control for every level, with explicit provenance. */
+.skill-stage { margin: 24px 0 32px; }
+.skill-stage-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.skill-stage-heading h2 { font-size: 18px; margin: 0; color: #8b6339; }
+.skill-stage-heading > span { font-size: 11px; background: #f1e4cb; border-radius: 20px; padding: 3px 10px; color: #aa8e60; }
+.skill-card-copy { min-width: 0; }
+.skill-card-copy p { font-variant-numeric: tabular-nums; }
+.skill-detail-intro { color: #a28b64; font-size: 13px; }
+.skill-meta-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; margin: 24px 0 17px; }
+.skill-meta-grid > div { padding: 17px 19px; background: #f7ecd6; border: 1px solid #e9d5b0; border-radius: 14px; }
+.skill-meta-grid span { display: block; color: #b09468; font-size: 11px; }
+.skill-meta-grid strong { display: block; font-size: 21px; color: #93642f; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.prerequisite-line { font-size: 12px; color: #a28a62; line-height: 1.9; }
+.prerequisite-line > span { color: #baa17b; margin-right: 10px; }
+.skill-level-picker { padding: 20px; border: 1px solid #e6d0a9; border-radius: 18px; background: #fcf3e1; margin-top: 24px; }
+.skill-level-picker .section-title, .all-skill-levels .section-title { margin: 0 0 14px; }
+.skill-level-picker h2, .all-skill-levels .section-title h2 { font-size: 17px; margin: 0; }
+.skill-level-picker .section-title > span, .all-skill-levels .section-title > span { color: #b89b70; font-size: 11px; }
+.level-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.level-buttons .filter-chip { min-width: 38px; min-height: 34px; padding: 7px 9px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.level-inspector { border: 1px solid #dfc498; border-radius: 17px; background: #fffdf7; padding: 21px; margin: 20px 0 30px; box-shadow: 0 4px 0 #e5d1ad33; }
+.inspector-heading { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+.inspector-heading h3 { font-size: 21px; margin: 0; color: #96672e; }
+.level-inspector .table-wrap { margin-bottom: 12px; box-shadow: none; border-radius: 11px; }
+.level-inspector .current-value { font-weight: 600; color: #95682f; font-variant-numeric: tabular-nums; }
+.reference-effect { font-size: 15px; color: #8f7045; line-height: 2; padding: 18px 0 4px; }
+.level-provenance { color: #b39a73; font-size: 11px; margin: 12px 0 0; }
+.level-missing { padding: 20px 16px; margin-top: 16px; border: 1px dashed #e6d3b1; border-radius: 11px; background: #fcf5e7; color: #ac9062; font-size: 12px; }
+.level-reference { margin-top: 15px; padding-top: 13px; border-top: 1px dashed #e5d7bf; color: #b0976e; font-size: 11px; }
+.level-reference summary { cursor: pointer; }
+.level-reference p { margin: 12px 0 0; color: #a48b61; line-height: 1.9; }
+.all-skill-levels { margin-top: 25px; }
+.level-table-note { color: #af956c; font-size: 11px; }
+.skill-level-table { max-height: 520px; overflow: auto; border-radius: 15px; scrollbar-color: #d0b384 #f4e7cf; scrollbar-width: thin; }
+.skill-level-table table { table-layout: fixed; }
+.skill-level-table thead { position: sticky; top: 0; z-index: 1; }
+.skill-level-table thead th:first-child { width: 60px; }
+.skill-level-table thead th:last-child { width: 100px; }
+.skill-level-table th, .skill-level-table td { padding: 13px 15px; }
+.skill-level-table tbody th { min-width: 0; }
+.skill-level-table tbody th button { background: #f7ecd6; border: 1px solid #e7d2ab; border-radius: 8px; color: #a17e4b; width: 30px; height: 30px; font-size: 12px; }
+.skill-level-table .is-current > * { background: #fbefcf; }
+.skill-level-table .is-current th button { background: #8b6239; border-color: #8b6239; color: #fff0cf; }
+.level-effects { list-style: none; padding: 0; margin: 0; font-size: 11px; }
+.level-effects li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; line-height: 1.9; }
+.level-effects span { color: #b39b74; }
+.level-effects strong { color: #956d37; font-weight: 500; overflow-wrap: anywhere; }
+.row-reference { margin: 0; font-size: 11px; color: #ad946b; line-height: 1.9; overflow-wrap: anywhere; }
+.unknown-level { color: #b6a183; font-size: 11px; }
+.official-change-tables { margin: 26px 0; padding: 16px 19px; border: 1px solid #e7d5b4; border-radius: 15px; color: #a48251; font-size: 12px; }
+.official-change-tables > summary { cursor: pointer; font-weight: 500; }
+.skill-detail-sources { border-top: 1px solid #e7d9bf; margin-top: 28px; padding-top: 17px; }
+.skill-detail-sources h2 { font-size: 16px; margin: 0 0 12px; }
+.skill-detail-sources > div { display: flex; flex-wrap: wrap; gap: 10px 20px; font-size: 11px; color: #a27c45; }
+.skill-detail-sources > div a { text-decoration: underline; text-underline-offset: 4px; }
+.skill-detail-sources > p { margin-top: 13px; font-size: 10px; color: #b59f7b; }
+.skill-condition { margin: 23px 0; }
+@media (max-width: 700px) {
+  .skill-meta-grid { gap: 7px; }
+  .skill-meta-grid > div { padding: 12px 10px; border-radius: 11px; }
+  .skill-meta-grid span { font-size: 9px; }
+  .skill-meta-grid strong { font-size: 18px; }
+  .skill-detail-intro { font-size: 12px; }
+  .skill-level-picker { padding: 17px 14px; }
+  .skill-level-picker h2, .all-skill-levels .section-title h2 { font-size: 16px; }
+  .level-buttons { gap: 9px; }
+  .level-buttons .filter-chip { min-width: 36px; min-height: 36px; font-size: 12px; }
+  .level-inspector { padding: 18px 14px; }
+  .inspector-heading h3 { font-size: 20px; }
+  .reference-effect { font-size: 13px; }
+  .level-provenance { font-size: 10px; line-height: 1.9; }
+  .skill-level-table thead th:first-child { width: 48px; }
+  .skill-level-table thead th:last-child { width: 76px; }
+  .skill-level-table th, .skill-level-table td { padding: 10px; }
+  .skill-level-table tbody th button { width: 27px; height: 29px; font-size: 11px; }
+  .skill-level-table .badge { font-size: 8px; padding: 2px 4px; }
+  .level-effects, .row-reference { font-size: 10px; }
+  .skill-card-copy p { font-size: 10px; }
+}

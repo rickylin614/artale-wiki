@@ -6,6 +6,7 @@ export const CLASS_GROUPS = [
   { name: '弓箭手', icon: '➶', ids: ['Bowmaster', 'Marksman', 'WindBreaker'], description: '箭神・神射手・破風使者' },
   { name: '海盜', icon: '⚓', ids: ['Buccaneer', 'Corsair', 'Striker'], description: '拳霸・槍神・閃雷悍將' },
   { name: '盜賊', icon: '✦', ids: ['Shadower', 'NightLord', 'NightWalker'], description: '暗影神偷・夜使者・暗夜行者' },
+  { name: '初心者', icon: '♧', ids: ['Beginner', 'Noblesse'], description: '初心者・貴族的入門技能' },
 ];
 
 export const LEVEL_BANDS = [
@@ -96,7 +97,8 @@ export function buildFilterPanel(db, state, searchInput) {
       groups += chipGroup('職業分支', 'job', branches, state, 'job-group');
     }
     if (state.page === 'skills' && state.job) {
-      groups += chipGroup('轉職階段', 'tier', [{ value: '', label: '全部轉職' }, ...[1, 2, 3, 4].map((n) => ({ value: String(n), label: `${n} 轉` }))], state);
+      const stages = [...new Set(db.skills.find((j) => j.name === state.job)?.skills.map((s) => s.tier) || [])].sort();
+      groups += chipGroup('轉職階段', 'tier', [{ value: '', label: '全部轉職' }, ...stages.map((n) => ({ value: String(n), label: `${n} 轉` }))], state);
       groups += chipGroup('資料版本', 'sourceStatus', [{ value: '', label: '全部技能' }, { value: 'official', label: '官方改版對照' }, { value: 'baseline', label: '基底參考' }], state);
     }
   }
@@ -156,5 +158,5 @@ export function changeChip(state, key, value, db) {
 }
 
 export function skillLanding() {
-  return `<section class="skill-landing"><span class="landing-emblem" aria-hidden="true">✧</span><div class="eyebrow">FIND YOUR CLASS</div><h2>先選擇你的職業大分類</h2><p>從上方點選劍士、法師、弓箭手、海盜或盜賊，<br>接著選擇職業與轉職階段，就能查看對應技能。</p><div class="selection-steps"><span>① 職業大分類</span><i>→</i><span>② 職業分支</span><i>→</i><span>③ 轉職階段</span></div></section>`;
+  return `<section class="skill-landing"><span class="landing-emblem" aria-hidden="true">✧</span><div class="eyebrow">FIND YOUR CLASS</div><h2>先選擇你的職業大分類</h2><p>從上方點選職業大分類，再選擇職業與轉職階段。<br>初心者與貴族也有獨立的入門技能。</p><div class="selection-steps"><span>① 職業大分類</span><i>→</i><span>② 職業分支</span><i>→</i><span>③ 技能等級</span></div></section>`;
 }
