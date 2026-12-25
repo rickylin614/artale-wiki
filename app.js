@@ -1,3 +1,4 @@
+import { CLASS_GROUPS, FILTER_DEFAULTS, articleMatchesTopic, buildFilterPanel, changeChip, chipGroup, classGroupFor, itemCategory, jobsForFamily, skillLanding } from './filters.js';
 const $=s=>document.querySelector(s);
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Number(n).toLocaleString('zh-TW');
@@ -5,7 +6,8 @@ const ext=(url,label)=>`<a href="${escape(url)}" target="_blank" rel="noopener n
 const badge=(t,c='')=>`<span class="badge ${c}">${escape(t)}</span>`;
 const sections=[['home','◈','冒險總覽'],['monsters','♧','怪物與掉落'],['items','◇','道具反查'],['maps','▧','地圖圖鑑'],['skills','✧','職業技能'],['leveling','↗','練功與養成'],['articles','▤','攻略與問答'],['sources','◎','來源與版本']];
 const labels=Object.fromEntries(sections.map(s=>[s[0],s[2]]));
-const state={page:'home',q:'',region:'',element:'',min:'',max:'',job:'',budget:'all',type:'',pageNum:1,showAll:false};
+const state = { page: 'home', ...FILTER_DEFAULTS };
+let lastCatalogHash = '#home';
 let db,byId,routeId,routeKind;
 const nf=(a,b)=>a.name.localeCompare(b.name,'zh-Hant');
 const nav=()=>{$('#nav').innerHTML=sections.map(([id,icon,label])=>`<a href="#${id}" class="nav-link ${state.page===id?'active':''}" ${state.page===id?'aria-current="page"':''}><span aria-hidden="true">${icon}</span>${label}${id==='sources'?'<i class="nav-dot"></i>':''}</a>`).join('');};
@@ -20,22 +22,15 @@ function home(){
  <div class="home-grid"><section><div class="section-title"><div><div class="eyebrow">PLAY YOUR WAY</div><h2>按你的步調，選一條路</h2></div><a href="#leveling">全部路線 ↗</a></div><div class="path-cards"><a href="#leveling?budget=beginner" class="path-card"><div class="path-icon">♧</div><span class="card-number">01 / 慢慢累積</span><h3>純新手，從零開始</h3><p>成長箱、任務與省水地圖。<br>先站穩，再往下一張圖。</p><span class="card-link">查看省錢路線 →</span></a><a href="#leveling?budget=funded" class="path-card funded"><div class="path-icon">✧</div><span class="card-number">02 / 多一點餘裕</span><h3>有預算，練得有效率</h3><p>裝備強化、拆屋與會心增益。<br>把花費和實際收益一起算。</p><span class="card-link">比較進階配置 →</span></a></div></section><section class="update-card"><div class="eyebrow">VERSION NOTE / 11.24</div><h2>技能變了，<br>路線也要跟著更新。</h2><p>17 個職業，對照官方皇家與冒險家調整。逐級數值沒公布的地方，保持空白。</p><a href="#skills">查看技能與官方對照 <span>↗</span></a><span class="update-star" aria-hidden="true">✳</span></section></div>
  <div class="home-grid bottom-grid"><section><div class="section-title"><div><div class="eyebrow">KNOW BEFORE YOU GO</div><h2>新地圖抗性，先看證據</h2></div><a href="#monsters?region=新加坡">新加坡圖鑑 ↗</a></div><div class="compact-monsters">${sg.map(m=>`<a href="#monster/${m.id}"><span class="mini-avatar">${escape(m.name.slice(0,1))}</span><span><strong>${escape(m.name)}</strong><small>Lv.${m.level} · HP ${fmt(m.hp)}</small></span>${badge(m.resistance.length?'來源有記載':'抗性未知',m.resistance.length?'green':'amber')}<span>↗</span></a>`).join('')}</div><p class="muted small">空白欄位不等於無抗性。點開怪物可看逐屬性記載與原始來源。</p></section><section><div class="section-title"><div><div class="eyebrow">COMMUNITY READS</div><h2>近期攻略筆記</h2></div><a href="#articles">更多文章 ↗</a></div><div class="reading-list">${db.articles.filter(a=>a.type==='攻略').slice(0,3).map(a=>`<a href="${escape(a.url)}" target="_blank" rel="noopener noreferrer"><time>${a.updated.replaceAll('-','.')}</time><strong>${escape(a.title.replace(/^【攻略】/,''))}</strong><span>↗</span></a>`).join('')}</div></section></div>`;
 }
-function filters(){
- let extras='';
- if(['monsters','maps'].includes(state.page)){const regions=[...new Set(db.maps.map(m=>m.region))].sort();extras+=`<label>地區<select data-filter="region"><option value="">所有地區</option>${regions.map(r=>`<option ${state.region===r?'selected':''}>${escape(r)}</option>`).join('')}</select></label>`;}
- if(state.page==='monsters')extras+=`<label>屬性<select data-filter="element"><option value="">所有記載</option>${['未知','火弱點','冰弱點','雷弱點','毒弱點','聖弱點','火抗性','冰抗性','雷抗性','聖抗性','可治癒'].map(r=>`<option ${state.element===r?'selected':''}>${r}</option>`).join('')}</select></label><label>最低等級<input data-filter="min" type="number" min="0" max="999" placeholder="不限" value="${escape(state.min)}"></label><label>最高等級<input data-filter="max" type="number" min="0" max="999" placeholder="不限" value="${escape(state.max)}"></label><label class="checkbox"><input type="checkbox" data-filter="showAll" ${state.showAll?'checked':''}>含未列掉落／地圖</label>`;
- if(['skills','leveling'].includes(state.page))extras+=`<label>職業<select data-filter="job"><option value="">所有職業</option>${db.skills.map(j=>`<option ${state.job===j.name?'selected':''}>${escape(j.name)}</option>`).join('')}</select></label>`;
- if(state.page==='leveling')extras+=`<label>角色等級<input data-filter="min" type="number" min="1" max="200" placeholder="1–200" value="${escape(state.min)}"></label>`;
- if(state.page==='articles')extras+=`<label>文章類型<select data-filter="type"><option value="">攻略與問題</option><option ${state.type==='攻略'?'selected':''}>攻略</option><option ${state.type==='問題'?'selected':''}>問題</option></select></label>`;
- const placeholders={monsters:'搜尋怪物、掉落物或地圖，例如：魚屋、日之鏢',items:'搜尋道具名稱，例如：手套攻擊、會心',maps:'搜尋地圖或出沒怪物，例如：烏魯、化石龍',skills:'搜尋技能名稱或職業，例如：自然力重置',leveling:'搜尋路線、地圖或玩法，例如：魚屋、中央路',articles:'搜尋文章主題，例如：祝福、閃雷、會心'};
- return `<div class="filter-panel">${searchInput(placeholders[state.page])}<div class="filter-row">${extras}<button class="reset" data-action="reset">重設篩選 ↺</button></div></div>`;
+function filters() {
+  return buildFilterPanel(db, state, searchInput);
 }
 function render(){nav();$('#breadcrumb').textContent=labels[state.page];let html='';
  if(state.page==='home')html=home();
  if(state.page==='monsters')html=pageHead('MONSTER FIELD GUIDE','怪物與掉落','找怪物、查掉寶，也確認你的技能是否碰上抗性。')+note('抗性只顯示來源明載的項目。「未記載」不等於一般 ×1；資料庫中的怪物也不代表當前繁中服已開放。')+filters()+'<div id="results" aria-live="polite"></div>';
  if(state.page==='items')html=pageHead('REVERSE LOOKUP','想找的道具，誰會掉？','反查掉落怪物與出沒地圖；清單不代表掉落機率。')+filters()+'<div id="results" aria-live="polite"></div>';
  if(state.page==='maps')html=pageHead('MAP ATLAS','把下一站，標在地圖上','地圖與怪物雙向查詢。怪物數量是收錄種類，不是地圖重生隻數。')+filters()+'<div id="results" aria-live="polite"></div>';
- if(state.page==='skills')html=pageHead('CLASS & SKILLS','每一點技能，都有依據','17 個職業的技能索引，保留官方改版前後對照與來源狀態。')+note('官方頁面優先。標示「基底參考」的技能尚未逐一獲官方本次調整頁確認；官方僅列滿等或區間時，不推算缺少的逐級值。')+filters()+'<div id="results" aria-live="polite"></div>';
+ if(state.page==='skills')html=pageHead('CLASS & SKILLS','每一點技能，都有依據','先選大分類，再點選職業與轉職階段。每個技能都保留版本與來源。')+note('官方頁面優先。標示「基底參考」的技能尚未逐一獲官方本次調整頁確認；官方僅列滿等或區間時，不推算缺少的逐級值。')+filters()+'<div id="results" aria-live="polite"></div>';
  if(state.page==='leveling')html=pageHead('LEVELING JOURNAL','你的預算，你的練功路線','先看適用條件，再看推薦等級。找到適合自己機體的下一步。')+`<div class="budget-tabs" role="group" aria-label="預算選擇">${[['all','全部玩法'],['beginner','♧ 純新手 · 省錢養成'],['funded','✧ 有錢老闆 · 裝備與服務']].map(([v,l])=>`<button data-budget="${v}" class="${state.budget===v?'selected':''}" aria-pressed="${state.budget===v}">${l}</button>`).join('')}</div>`+filters()+note('12 月攻略作為養成主軸；跨版本的地圖建議另註日期。等級帶是參考區間，受職業、命中、裝備與增益影響。')+'<div id="results" aria-live="polite"></div>'+buffSection()+calculator();
  if(state.page==='articles')html=pageHead('COMMUNITY LIBRARY','攻略，與值得追問的問題','只整理 Artale 的攻略與相關提問。保留原作者連結，問題帖不當作已證實結論。')+note(`已檢視 Artale 分板前 ${db.forumAudit.listingPages} 頁，${db.articles.length} 篇通過分類與日期篩選。這是選文索引，並非完整論壇鏡像；最新回覆日期不會取代首篇的更新日期。`)+filters()+'<div id="results" aria-live="polite"></div>';
  if(state.page==='sources')html=sources();
@@ -44,17 +39,50 @@ function render(){nav();$('#breadcrumb').textContent=labels[state.page];let html
 function pageSlice(list,draw){const size=24,total=Math.ceil(list.length/size);state.pageNum=Math.min(state.pageNum,Math.max(total,1));return `<div class="result-heading"><span>找到 <strong>${fmt(list.length)}</strong> 筆資料</span><span>第 ${state.pageNum} / ${Math.max(total,1)} 頁</span></div>${list.length?draw(list.slice((state.pageNum-1)*size,state.pageNum*size)):empty()}${total>1?`<div class="pagination"><button data-action="prev" ${state.pageNum<=1?'disabled':''}>← 上一頁</button><span>${state.pageNum} / ${total}</span><button data-action="next" ${state.pageNum>=total?'disabled':''}>下一頁 →</button></div>`:''}`;}
 const matches=(text)=>text.toLowerCase().includes(state.q.trim().toLowerCase());
 const findM=(id)=>byId.get(id);
-function renderResults(){let output='';
- if(state.page==='monsters'){
- const list=db.monsters.filter(m=>(state.showAll||m.drops.length||m.maps.length)&&matches([m.name,m.id,...m.drops,...m.maps,...(m.name==='刺鰭魚之屋'?['魚屋']:[])].join(' '))&&(!state.region||m.maps.some(n=>n.split(/[：:]/)[0]===state.region))&&(state.min===''||m.level>=Number(state.min))&&(state.max===''||m.level<=Number(state.max))&&(!state.element||(state.element==='未知'?m.resistanceStatus==='unknown':state.element==='可治癒'?m.resistance.some(r=>r.element==='治癒'):m.resistance.some(r=>r.element+r.state===state.element)))).sort((a,b)=>a.level-b.level||nf(a,b));
- output=pageSlice(list,rows=>`<div class="monster-grid">${rows.map(monsterCard).join('')}</div>`);
- }
- if(state.page==='items'){const list=db.items.filter(i=>matches(i.name)).sort(nf);output=pageSlice(list,rows=>`<div class="item-grid">${rows.map(i=>`<a class="item-card" href="#item/${encodeURIComponent(i.name)}"><span class="item-symbol">◇</span><div><h3>${escape(i.name)}</h3><p>${i.monsters.length} 種掉落怪物</p><small>${i.monsters.slice(0,3).map(id=>escape(findM(id)?.name)).join(' · ')}</small></div><span>↗</span></a>`).join('')}</div>`);}
- if(state.page==='maps'){const list=db.maps.filter(m=>(!state.region||m.region===state.region)&&matches(m.name+' '+m.monsters.map(id=>findM(id)?.name).join(' '))).sort(nf);output=pageSlice(list,rows=>`<div class="item-grid">${rows.map(m=>`<a class="item-card" href="#map/${encodeURIComponent(m.name)}"><span class="item-symbol">▧</span><div>${badge(m.region)}<h3>${escape(m.name.split(/[：:]/).slice(1).join('：')||m.name)}</h3><p>${m.monsters.length} 種怪物 · Lv.${Math.min(...m.monsters.map(id=>findM(id)?.level||0))}–${Math.max(...m.monsters.map(id=>findM(id)?.level||0))}</p><small>${m.monsters.slice(0,3).map(id=>escape(findM(id)?.name)).join(' · ')}</small></div><span>↗</span></a>`).join('')}</div>`);}
- if(state.page==='skills'){const list=db.skills.filter(j=>!state.job||j.name===state.job).flatMap(j=>j.skills.map(s=>({...s,job:j.name,jobId:j.id}))).filter(s=>matches(s.name+' '+s.job));output=pageSlice(list,rows=>`<div class="skill-grid">${rows.map(s=>`<a class="skill-card" href="#skill/${encodeURIComponent(s.jobId+'~'+s.id)}"><div class="skill-icon">✧</div><div><span class="eyebrow">${escape(s.job)} · ${s.tier||'?'} 轉</span><h3>${escape(s.name)}</h3><p>最高等級 ${s.max??'未記載'}</p></div>${badge(s.status==='official'?'官方對照':s.status==='patch-source'?'技改來源':'基底參考',s.status==='official'?'green':'amber')}</a>`).join('')}</div>`);}
- if(state.page==='leveling'){const list=db.guides.guides.filter(g=>(state.budget==='all'||g.budget.includes(state.budget))&&(!state.job||g.jobs.includes('全部')||g.jobs.includes(state.job))&&(state.min===''||Number(state.min)>=g.min&&Number(state.min)<=g.max)&&matches(g.name+' '+g.map+' '+g.summary+' '+g.mode));output=`<div class="result-heading"><span><strong>${list.length}</strong> 條適用路線</span><span>養成依據更新至 2026.12.17</span></div>${list.length?`<div class="route-grid">${list.map(g=>`<article class="route-card"><div class="route-top"><span class="route-level">LV. ${g.min}–${g.max}</span>${badge(g.cost+'花費',g.cost==='高'?'amber':'green')}</div><h2>${escape(g.name)}</h2><div class="route-map">▧ ${escape(g.map)}</div><p>${escape(g.summary)}</p><div class="tags">${badge(g.mode)}${badge(g.jobs.join(' / '))}${badge(g.evidence)}</div><details><summary>適用條件與限制 <span>＋</span></summary><ul>${g.conditions.map(t=>`<li>${escape(t)}</li>`).join('')}</ul></details><div class="source-line"><time>${g.updated}</time>${ext(g.source,'原文依據')}${(g.extraSources||[]).map((u,i)=>ext(u,'補充'+(i+1))).join('')}</div></article>`).join('')}</div>`:empty()}`;}
- if(state.page==='articles'){const list=db.articles.filter(a=>(!state.type||state.type===a.type)&&matches(a.title));output=pageSlice(list,rows=>`<div class="article-list">${rows.map(a=>`<article><div>${badge(a.type,a.type==='攻略'?'green':'')}<time>${a.updated}</time></div><h2>${ext(a.url,a.title.replace(/^【(攻略|問題)】/,''))}</h2><p>${escape(a.review)}</p><span class="muted small">原文作者：${escape(a.author||'請見原文')} · 最後檢視 ${a.checkedAt}</span></article>`).join('')}</div>`);}
- $('#results').innerHTML=output;
+function renderResults() {
+  let output = '';
+  if (state.page === 'monsters') {
+    const list = db.monsters.filter((m) => {
+      const text = [m.name, m.id, ...m.drops, ...m.maps, ...(m.name === '刺鰭魚之屋' ? ['魚屋'] : [])].join(' ');
+      const category = !state.category || (state.category === 'drops' && m.drops.length) || (state.category === 'unknown' && m.resistanceStatus === 'unknown') || (state.category === 'heal' && m.resistance.some((r) => r.element === '治癒'));
+      const element = !state.element || m.resistance.some((r) => r.element + r.state === state.element || (r.element === '全屬性' && state.element.endsWith('抗性')));
+      return (state.showAll || m.drops.length || m.maps.length) && matches(text) && category && element && (!state.region || m.maps.some((n) => n.split(/[：:]/)[0] === state.region)) && (state.min === '' || m.level >= Number(state.min)) && (state.max === '' || m.level <= Number(state.max));
+    }).sort((a, b) => a.level - b.level || nf(a, b));
+    output = pageSlice(list, (rows) => `<div class="monster-grid">${rows.map(monsterCard).join('')}</div>`);
+  }
+  if (state.page === 'items') {
+    const list = db.items.filter((i) => matches(i.name) && (!state.category || itemCategory(i) === state.category)).sort(nf);
+    output = pageSlice(list, (rows) => `<div class="item-grid">${rows.map((i) => `<a class="item-card" href="#item/${encodeURIComponent(i.name)}"><span class="item-symbol">◇</span><div><h3>${escape(i.name)}</h3><p>${i.monsters.length} 種掉落怪物</p><small>${i.monsters.slice(0, 3).map((id) => escape(findM(id)?.name)).join(' · ')}</small></div><span>↗</span></a>`).join('')}</div>`);
+  }
+  if (state.page === 'maps') {
+    const list = db.maps.filter((m) => (!state.region || m.region === state.region) && matches(m.name + ' ' + m.monsters.map((id) => findM(id)?.name).join(' ')) && m.monsters.some((id) => {
+      const level = findM(id)?.level;
+      return (state.min === '' || level >= Number(state.min)) && (state.max === '' || level <= Number(state.max));
+    })).sort(nf);
+    output = pageSlice(list, (rows) => `<div class="item-grid">${rows.map((m) => `<a class="item-card" href="#map/${encodeURIComponent(m.name)}"><span class="item-symbol">▧</span><div>${badge(m.region)}<h3>${escape(m.name.split(/[：:]/).slice(1).join('：') || m.name)}</h3><p>${m.monsters.length} 種怪物 · Lv.${Math.min(...m.monsters.map((id) => findM(id)?.level || 0))}–${Math.max(...m.monsters.map((id) => findM(id)?.level || 0))}</p><small>${m.monsters.slice(0, 3).map((id) => escape(findM(id)?.name)).join(' · ')}</small></div><span>↗</span></a>`).join('')}</div>`);
+  }
+  if (state.page === 'skills') {
+    if (!state.family && !state.job && !state.q.trim()) {
+      $('#results').innerHTML = skillLanding();
+      return;
+    }
+    const list = db.skills.filter((j) => (!state.family || classGroupFor(j.id, db)?.name === state.family) && (!state.job || j.name === state.job)).flatMap((j) => j.skills.map((s) => ({ ...s, job: j.name, jobId: j.id }))).filter((s) => matches(s.name + ' ' + s.job) && (!state.tier || String(s.tier) === state.tier) && (!state.sourceStatus || s.status === state.sourceStatus));
+    const selection = state.job ? `<div class="selection-summary"><span>${escape(state.family)}</span><strong>${escape(state.job)}</strong><small>${state.tier ? state.tier + ' 轉技能' : '全部轉職階段'}</small></div>` : `<div class="selection-summary"><strong>技能搜尋</strong><small>依關鍵字查找各職業技能</small></div>`;
+    output = selection + pageSlice(list, (rows) => `<div class="skill-grid">${rows.map((s) => `<a class="skill-card" href="#skill/${encodeURIComponent(s.jobId + '~' + s.id)}"><div class="skill-icon">✧</div><div><span class="eyebrow">${escape(s.job)} · ${s.tier || '?'} 轉</span><h3>${escape(s.name)}</h3><p>最高等級 ${s.max ?? '未記載'}</p></div>${badge(s.status === 'official' ? '官方對照' : s.status === 'patch-source' ? '技改來源' : '基底參考', s.status === 'official' ? 'green' : 'amber')}</a>`).join('')}</div>`);
+  }
+  if (state.page === 'leveling') {
+    const list = db.guides.guides.filter((g) => {
+      const job = g.jobs.includes('全部') || (state.job ? g.jobs.includes(state.job) : !state.family || g.jobs.some((j) => classGroupFor(j, db)?.name === state.family));
+      const mode = !state.mode || (state.mode === '組隊' ? /組隊|團練/.test(g.mode) : g.mode.includes(state.mode));
+      return (state.budget === 'all' || g.budget.includes(state.budget)) && job && mode && (state.min === '' || Number(state.min) >= g.min && Number(state.min) <= g.max) && matches(g.name + ' ' + g.map + ' ' + g.summary + ' ' + g.mode);
+    });
+    output = `<div class="result-heading"><span><strong>${list.length}</strong> 條適用路線</span><span>養成依據更新至 2026.12.17</span></div>${list.length ? `<div class="route-grid">${list.map((g) => `<article class="route-card"><div class="route-top"><span class="route-level">LV. ${g.min}–${g.max}</span>${badge(g.cost + '花費', g.cost === '高' ? 'amber' : 'green')}</div><h2>${escape(g.name)}</h2><div class="route-map">▧ ${escape(g.map)}</div><p>${escape(g.summary)}</p><div class="tags">${badge(g.mode)}${badge(g.jobs.join(' / '))}${badge(g.evidence)}</div><details><summary>適用條件與限制 <span>＋</span></summary><ul>${g.conditions.map((t) => `<li>${escape(t)}</li>`).join('')}</ul></details><div class="source-line"><time>${g.updated}</time>${ext(g.source, '原文依據')}${(g.extraSources || []).map((u, i) => ext(u, '補充' + (i + 1))).join('')}</div></article>`).join('')}</div>` : empty()}`;
+  }
+  if (state.page === 'articles') {
+    const list = db.articles.filter((a) => (!state.type || state.type === a.type) && articleMatchesTopic(a, state.topic) && matches(a.title));
+    output = pageSlice(list, (rows) => `<div class="article-list">${rows.map((a) => `<article><div>${badge(a.type, a.type === '攻略' ? 'green' : '')}<time>${a.updated}</time></div><h2>${ext(a.url, a.title.replace(/^【(攻略|問題)】/, ''))}</h2><p>${escape(a.review)}</p><span class="muted small">原文作者：${escape(a.author || '請見原文')} · 最後檢視 ${a.checkedAt}</span></article>`).join('')}</div>`);
+  }
+  $('#results').innerHTML = output;
 }
 function monsterCard(m){return `<a href="#monster/${m.id}" class="monster-card"><div class="monster-top"><span class="monster-avatar">${escape(m.name.slice(0,1))}</span><span class="level">LV. ${m.level}</span></div><h3>${escape(m.name)}</h3><div class="monster-numbers"><span>HP <strong>${fmt(m.hp)}</strong></span><span>EXP <strong>${fmt(m.exp)}</strong></span></div><div class="tags">${m.resistance.length?m.resistance.map(r=>badge(r.element+r.state,r.state==='弱點'?'blue':'')).join(''):badge('抗性未知','amber')}</div><div class="monster-bottom"><span>${escape(m.maps[0]||'地圖未收錄')}</span><span>${m.drops.length?m.drops.length+' 掉落':'掉落未記載'} ↗</span></div></a>`;}
 function buffSection(){return `<section class="subsection"><div class="section-title"><div><div class="eyebrow">BUILD YOUR SUPPORT</div><h2>會心、祈禱，先租還是自己練？</h2></div></div><p class="muted">祝福系統已有角色內養成方案。先算租用效益，再決定是否投入另一隻角色；下面是純增益養成路線的門檻。</p><div class="buff-table table-wrap"><table><thead><tr><th>增益</th><th>參考養成</th><th>用途與取捨</th></tr></thead><tbody>${db.guides.buffs.map(b=>`<tr><td><strong>${escape(b.name)}</strong><small>${escape(b.role)}</small></td><td>${escape(b.job)} Lv.${b.level}<small>技能 ${b.skillLevel} 級</small></td><td>${escape(b.note)}</td></tr>`).join('')}</tbody></table></div><p class="small muted">依據 ${ext('https://forum.gamer.com.tw/C.php?bsn=79354&snA=12052','12/14 祝福養成攻略')}。養成等級依投點順序而變；技能書、前置與祝福解鎖條件請對照遊戲及官方。</p></section>`;}
@@ -76,10 +104,104 @@ function showDetail(kind,id){let html='';
  $('#detail-body').innerHTML=html;if(!$('#detail').open)$('#detail').showModal();$('#detail').scrollTop=0;
 }
 function unknown(){$('#detail-body').innerHTML='<h1>找不到這筆資料</h1><p>可能尚未收錄或連結已變更。請返回圖鑑搜尋。</p>';if(!$('#detail').open)$('#detail').showModal();}
-function route(){let hash=location.hash.slice(1)||'home';const [path,query]=hash.split('?');const params=new URLSearchParams(query);const [kind,...parts]=path.split('/');routeKind=kind;routeId=decodeURIComponent(parts.join('/'));const next=({monster:'monsters',item:'items',map:'maps',skill:'skills'})[kind]||kind;state.page=labels[next]?next:'home';Object.assign(state,{q:params.get('q')||'',region:params.get('region')||'',element:'',min:'',max:'',job:'',type:'',budget:params.get('budget')||'all',pageNum:1,showAll:false});render();$('#sidebar').classList.remove('open');$('#menu').setAttribute('aria-expanded','false');if(['monster','item','map','skill'].includes(kind))showDetail(kind,routeId);else if($('#detail').open)$('#detail').close();window.scrollTo({top:0,behavior:'instant'});}
-function closeDetail(){if(['monster','item','map','skill'].includes(routeKind))location.hash=state.page;else $('#detail').close();}
-document.addEventListener('input',e=>{const el=e.target;if(el.dataset.filter){state[el.dataset.filter]=el.type==='checkbox'?el.checked:el.value;state.pageNum=1;renderResults();}if(el.id==='legacy-search'){const q=el.value.trim();const rows=q?db.legacy.filter(m=>m.name.includes(q)).slice(0,25):[];$('#legacy-results').innerHTML=rows.length?`<div class="table-wrap"><table><thead><tr><th>原版怪物</th><th>等級</th><th>HP</th><th>EXP</th><th>來源</th></tr></thead><tbody>${rows.map(m=>`<tr><th>${escape(m.name)}</th><td>${m.level}</td><td>${escape(m.hp)}</td><td>${escape(m.exp)}</td><td>${ext(m.source,'原版參考')}</td></tr>`).join('')}</tbody></table></div>`:q?'<p>原版參考中沒有找到。</p>':'';}});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-action],[data-budget]');if(b?.dataset.budget){state.budget=b.dataset.budget;render();}if(b?.dataset.action){const a=b.dataset.action;if(a==='next')state.pageNum++;if(a==='prev')state.pageNum--;if(a==='reset'){Object.assign(state,{q:'',region:'',element:'',min:'',max:'',job:'',type:'',showAll:false,pageNum:1});render();return;}renderResults();$('#results').scrollIntoView({block:'start',behavior:'smooth'});}});
+function route() {
+  const hash = location.hash.slice(1) || 'home';
+  const [path, query] = hash.split('?');
+  const params = new URLSearchParams(query);
+  const [kind, ...parts] = path.split('/');
+  routeKind = kind;
+  routeId = decodeURIComponent(parts.join('/'));
+  const next = ({ monster: 'monsters', item: 'items', map: 'maps', skill: 'skills' })[kind] || kind;
+  const page = labels[next] ? next : 'home';
+  const detail = ['monster', 'item', 'map', 'skill'].includes(kind);
+  if (detail) {
+    if (state.page !== page) Object.assign(state, FILTER_DEFAULTS, { page });
+    if (kind === 'skill' && !state.job) {
+      const job = db.skills.find((j) => j.id === routeId.split('~')[0]);
+      state.job = job?.name || '';
+      state.family = classGroupFor(state.job, db)?.name || '';
+    }
+    lastCatalogHash = catalogHash();
+  } else {
+    Object.assign(state, FILTER_DEFAULTS, { page });
+    for (const key of Object.keys(FILTER_DEFAULTS)) {
+      if (!params.has(key) || key === 'pageNum') continue;
+      state[key] = key === 'showAll' ? params.get(key) === 'true' : params.get(key);
+    }
+    state.pageNum = Math.max(1, Number(params.get('p')) || 1);
+    if (state.job && !classGroupFor(state.job, db)) state.job = '';
+    if (state.job) state.family = classGroupFor(state.job, db).name;
+    if (!CLASS_GROUPS.some((g) => g.name === state.family)) state.family = '';
+    if (state.page === 'skills' && state.family && !state.job) state.job = jobsForFamily(state.family, db)[0]?.name || '';
+    if (!['all', 'beginner', 'funded'].includes(state.budget)) state.budget = 'all';
+    lastCatalogHash = catalogHash();
+  }
+  render();
+  enhanceSourceSections();
+  $('#sidebar').classList.remove('open');
+  $('#menu').setAttribute('aria-expanded', 'false');
+  if (detail) showDetail(kind, routeId);
+  else if ($('#detail').open) $('#detail').close();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+function closeDetail() {
+  if (['monster', 'item', 'map', 'skill'].includes(routeKind)) location.hash = lastCatalogHash || state.page;
+  else $('#detail').close();
+}
+document.addEventListener('input', (event) => {
+  const input = event.target;
+  if (input.dataset.filter) {
+    state[input.dataset.filter] = input.type === 'checkbox' ? input.checked : input.value;
+    state.pageNum = 1;
+    if (['min', 'max'].includes(input.dataset.filter)) {
+      state.levelBand = 'custom';
+      document.querySelectorAll('[data-chip="levelBand"]').forEach((b) => {
+        b.classList.remove('is-selected');
+        b.setAttribute('aria-pressed', 'false');
+      });
+    }
+    renderResults();
+    syncFilterURL();
+  }
+  if (input.id === 'legacy-search') {
+    const q = input.value.trim();
+    const rows = q ? db.legacy.filter((m) => m.name.includes(q)).slice(0, 25) : [];
+    $('#legacy-results').innerHTML = rows.length ? `<div class="table-wrap"><table><thead><tr><th>原版怪物</th><th>等級</th><th>HP</th><th>EXP</th><th>來源</th></tr></thead><tbody>${rows.map((m) => `<tr><th>${escape(m.name)}</th><td>${m.level}</td><td>${escape(m.hp)}</td><td>${escape(m.exp)}</td><td>${ext(m.source, '原版參考')}</td></tr>`).join('')}</tbody></table></div>` : q ? '<p>原版參考中沒有找到。</p>' : '';
+  }
+});
+document.addEventListener('click', (event) => {
+  const chip = event.target.closest('[data-chip]');
+  if (chip) {
+    const key = chip.dataset.chip;
+    changeChip(state, key, chip.dataset.value, db);
+    if (key === 'sourceTab') {
+      $('#source-tabs').remove();
+      enhanceSourceSections();
+      syncFilterURL();
+    } else refreshFilterPanel();
+    document.querySelector(`[data-chip="${CSS.escape(key)}"][data-value="${CSS.escape(chip.dataset.value)}"]`)?.focus({ preventScroll: true });
+    return;
+  }
+  const button = event.target.closest('[data-action],[data-budget]');
+  if (button?.dataset.budget) {
+    state.budget = button.dataset.budget;
+    state.pageNum = 1;
+    refreshFilterPanel();
+  }
+  if (button?.dataset.action) {
+    const action = button.dataset.action;
+    if (action === 'reset') {
+      Object.assign(state, FILTER_DEFAULTS);
+      refreshFilterPanel();
+      return;
+    }
+    if (action === 'next') state.pageNum++;
+    if (action === 'prev') state.pageNum--;
+    renderResults();
+    syncFilterURL();
+    $('#results').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+});
 document.addEventListener('submit',e=>{if(e.target.id!=='cost-form')return;e.preventDefault();const d=new FormData(e.target),base=Number(d.get('baseExp'))*6,service=Number(d.get('serviceExp'))*6,bc=Number(d.get('baseCost')),sc=Number(d.get('serviceCost'));const inc=service-base;$('#cost-result').innerHTML=`自行練：<strong>${fmt(base)}</strong> 經驗／時；加服務：<strong>${fmt(service)}</strong> 經驗／時。<br>${inc>0?`每小時多 ${fmt(inc)} 經驗，增加淨支出 ${fmt(sc-bc)} 楓幣；每多 100 萬經驗花費約 <strong>${fmt(Math.round((sc-bc)/inc*1000000))}</strong> 楓幣。`:'在這組實測中，服務沒有增加經驗；請先檢查命中、分經驗與清怪限制。'}`;});
 $('#menu').addEventListener('click',()=>{const open=$('#sidebar').classList.toggle('open');$('#menu').setAttribute('aria-expanded',String(open));});
 $('#search-shortcut').addEventListener('click',()=>{if(!$('#query'))location.hash='monsters';setTimeout(()=>$('#query')?.focus(),0);});
@@ -87,3 +209,43 @@ document.addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/
 $('.dialog-close').addEventListener('click',closeDetail);$('#detail').addEventListener('cancel',e=>{e.preventDefault();closeDetail();});$('#detail').addEventListener('click',e=>{if(e.target===$('#detail')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDetail();}});
 window.addEventListener('hashchange',route);
 try{const names=['monsters','items','maps','skills','manifest','guides','articles','legacy','forum-audit'];const values=await Promise.all(names.map(async n=>{const r=await fetch(`./data/${n}.json`);if(!r.ok)throw Error(n+' '+r.status);return r.json();}));db=Object.fromEntries(names.map((n,i)=>[n==='forum-audit'?'forumAudit':n,values[i]]));byId=new Map(db.monsters.map(m=>[m.id,m]));route();}catch(error){$('#content').innerHTML=`<div class="empty"><h1>資料暫時無法載入</h1><p>請重新整理，或確認目前網址可以連線到資料檔。</p><button class="button" id="retry">重新載入</button></div>`;$('#retry').onclick=()=>location.reload();console.error(error);}
+
+function catalogHash() {
+  const params = new URLSearchParams();
+  for (const key of Object.keys(FILTER_DEFAULTS)) {
+    if (key === 'pageNum') continue;
+    if (String(state[key]) !== String(FILTER_DEFAULTS[key]) && state[key] !== '') params.set(key, String(state[key]));
+  }
+  if (state.pageNum > 1) params.set('p', String(state.pageNum));
+  return '#' + state.page + (params.size ? '?' + params.toString() : '');
+}
+
+function syncFilterURL() {
+  const hash = catalogHash();
+  history.replaceState(null, '', hash);
+  lastCatalogHash = hash;
+}
+
+function refreshFilterPanel() {
+  const panel = $('.filter-panel');
+  if (panel) panel.outerHTML = filters();
+  if ($('#results')) renderResults();
+  document.querySelectorAll('[data-budget]').forEach((button) => {
+    const active = button.dataset.budget === state.budget;
+    button.classList.toggle('selected', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+  syncFilterURL();
+}
+
+function enhanceSourceSections() {
+  if (state.page !== 'sources') return;
+  const overview = $('.source-overview');
+  if (!$('#source-tabs')) overview.insertAdjacentHTML('afterend', `<div id="source-tabs" class="source-tabs">${chipGroup('資料分類', 'sourceTab', [{ value: '', label: '全部資訊' }, { value: 'references', label: '資料來源' }, { value: 'versions', label: '版本與規則' }, { value: 'legacy', label: '原版參考' }], state)}</div>`);
+  $('.source-grid').hidden = !['', 'references'].includes(state.sourceTab);
+  document.querySelectorAll('#content > .subsection').forEach((section) => {
+    const title = section.querySelector('h2')?.textContent || '';
+    const category = title.includes('原版怪物') ? 'legacy' : title.includes('可追溯') ? 'references' : 'versions';
+    section.hidden = !!state.sourceTab && category !== state.sourceTab;
+  });
+}

@@ -19,9 +19,31 @@ test('search, reverse links, direct detail and unknown resistances',async({page}
 });
 test('leveling budget, class filter and cost comparison',async({page})=>{
  await page.goto('/#leveling?budget=funded');await expect(page.getByRole('button',{name:/有錢老闆/})).toHaveAttribute('aria-pressed','true');await expect(page.getByRole('heading',{name:'有預算：僱人拆魚屋'})).toBeVisible();
- await page.locator('[data-filter="job"]').selectOption({label:'閃雷悍將'});await expect(page.getByRole('heading',{name:'平民閃雷：別把「平民」當裸裝'})).toBeVisible();
+ await page.getByRole('group',{name:'職業大分類'}).getByRole('button',{name:'海盜',exact:true}).click();await page.getByRole('group',{name:'職業分支'}).getByRole('button',{name:'閃雷悍將',exact:true}).click();await expect(page.getByRole('heading',{name:'平民閃雷：別把「平民」當裸裝'})).toBeVisible();
  await page.getByRole('button',{name:'用我的數字比較'}).click();await expect(page.locator('#cost-result')).toContainText('500,000');
  await page.locator('[name="serviceExp"]').fill('500000');await page.getByRole('button',{name:'用我的數字比較'}).click();await expect(page.locator('#cost-result')).toContainText('沒有增加經驗');
+});
+test('skills start with class choice and preserve nested filters after closing details',async({page})=>{
+ await page.goto('/#skills');await expect(page.getByRole('heading',{name:'先選擇你的職業大分類'})).toBeVisible();await expect(page.locator('.skill-card')).toHaveCount(0);await expect(page.locator('select')).toHaveCount(0);
+ await page.getByRole('group',{name:'職業大分類'}).getByRole('button',{name:'法師',exact:true}).click();await page.getByRole('group',{name:'職業分支'}).getByRole('button',{name:'烈焰巫師',exact:true}).click();await page.getByRole('button',{name:'2 轉',exact:true}).click();
+ await expect(page.locator('.skill-card')).toHaveCount(7);await expect(page.locator('.skill-card .eyebrow')).toHaveText(Array(7).fill('烈焰巫師 · 2 轉'));
+ await page.locator('.skill-card').filter({hasText:'自然力重置'}).click();await expect(page.locator('dialog h1')).toHaveText('自然力重置');await page.getByRole('button',{name:'關閉詳細資料'}).click();await expect(page.getByRole('button',{name:'法師',exact:true})).toHaveAttribute('aria-pressed','true');await expect(page.getByRole('button',{name:'烈焰巫師',exact:true})).toHaveAttribute('aria-pressed','true');await expect(page.getByRole('button',{name:'2 轉',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.reload();await expect(page.locator('.skill-card')).toHaveCount(7);await expect(page.getByRole('button',{name:'2 轉',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('button',{name:'盜賊',exact:true}).click();await expect(page.getByRole('button',{name:'烈焰巫師',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'暗影神偷',exact:true})).toHaveAttribute('aria-pressed','true');await expect(page.getByRole('button',{name:'全部轉職',exact:true})).toHaveAttribute('aria-pressed','true');
+});
+test('all catalog pages offer clickable subcategories with no dropdowns',async({page})=>{
+ await page.goto('/#monsters');await page.getByRole('button',{name:'新加坡',exact:true}).click();await page.getByRole('button',{name:'121–150',exact:true}).click();await expect(page.getByRole('button',{name:'新加坡',exact:true})).toHaveAttribute('aria-pressed','true');await expect(page.locator('.monster-card').first()).toBeVisible();for(const text of await page.locator('.monster-card .level').allTextContents()){const level=Number(text.replace(/\D/g,''));expect(level).toBeGreaterThanOrEqual(121);expect(level).toBeLessThanOrEqual(150);}
+ await page.goto('/#items');await page.getByRole('button',{name:'卷軸',exact:true}).click();for(const title of await page.locator('.item-card h3').allTextContents())expect(title).toContain('卷軸');await page.getByRole('button',{name:'裝備',exact:true}).click();await expect(page.locator('.item-card').first()).toBeVisible();
+ await page.goto('/#maps');await page.getByRole('button',{name:'新加坡',exact:true}).click();await expect(page.locator('.item-card .badge').first()).toHaveText('新加坡');await expect(page.getByRole('group',{name:'怪物等級'})).toBeVisible();
+ await page.goto('/#articles');await page.getByRole('button',{name:'問題與問答',exact:true}).click();await page.getByRole('button',{name:'祝福增益',exact:true}).click();await expect(page.locator('.article-list>article').first()).toBeVisible();for(const type of await page.locator('.article-list .badge').allTextContents())expect(type).toBe('問題');
+ await page.goto('/#sources');await page.getByRole('button',{name:'原版參考',exact:true}).click();await expect(page.getByRole('heading',{name:'原版怪物參考'})).toBeVisible();await expect(page.locator('.source-grid')).not.toBeVisible();
+ await expect(page.locator('select')).toHaveCount(0);
+});
+test('filter chips wrap on small screens, remain operable and respect reduced motion',async({page})=>{
+ await page.setViewportSize({width:360,height:800});await page.emulateMedia({reducedMotion:'reduce'});
+ for(const hash of ['skills','monsters','items','maps','leveling','articles','sources']){await page.goto('/#'+hash);await expect(page.locator('.page-head h1')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();await expect(page.locator('select')).toHaveCount(0);}
+ await page.goto('/#skills');await page.getByRole('button',{name:'弓箭手',exact:true}).click();await page.getByRole('button',{name:'破風使者',exact:true}).click();await page.getByRole('button',{name:'3 轉',exact:true}).click();await expect(page.locator('.skill-card').first()).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+ const duration=await page.getByRole('button',{name:'3 轉',exact:true}).evaluate(el=>getComputedStyle(el).transitionDuration);expect(duration).toBe('0s');
 });
 test('official skill table, empty state, mobile nav and no overflow',async({page})=>{
  await page.goto('/#skills');await page.getByRole('searchbox').fill('自然力重置');await page.locator('.skill-card').click();await expect(page.locator('dialog h1')).toHaveText('自然力重置');await expect(page.locator('dialog')).toContainText('官方改版');await expect(page.locator('dialog table').first()).toBeVisible();

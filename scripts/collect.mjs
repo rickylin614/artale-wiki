@@ -25,7 +25,7 @@ function literal(n){
 }
 function declaration(src,name){const a=parse(src,{ecmaVersion:'latest'});for(const st of a.body)if(st.type==='VariableDeclaration')for(const d of st.declarations)if(d.id.name===name)return literal(d.init);throw Error('Missing '+name);}
 const dropRoot='https://a2983456456.github.io/artale-drop/';
-const raw={};for(const n of ['mob','drop_data','map','area','alias'])raw[n]=JSON.parse(await fetchText(dropRoot+n+'.json'));
+const raw={};for(const n of ['mob','drop_data','map','area','alias','item'])raw[n]=JSON.parse(await fetchText(dropRoot+n+'.json'));
 function resistance(code){
  const labels={I:'冰',F:'火',L:'雷',S:'毒',H:'聖',P:'物理'};const states={'1':'免疫','2':'抗性','3':'弱點'};const out=[];
  if(code==='ALL2')return [{element:'全屬性',state:'抗性'}];
@@ -50,7 +50,8 @@ for(const slug of ['slimy','mr-anchor','slygie','veetron','petrifighter','montre
  if(target){let content=card.text();const nums={};for(const [k,label]of [['hp','HP'],['exp','EXP']]){const r=content.match(new RegExp(label+'[：:]\\s*([\\d,]+)'));if(r)nums[k]=Number(r[1].replaceAll(',',''));}target.crossChecks.push({url,fields:nums,note:'僅交叉核對基礎數值；頁面未明示的抗性維持未知。'});}
 }
 const items={};const maps={};for(const m of monsters){for(const n of m.drops)(items[n]??=[]).push(m.id);for(const n of m.maps)(maps[n]??=[]).push(m.id);}
-await save('monsters',monsters);await save('items',Object.entries(items).map(([name,monsters])=>({name,monsters})));await save('maps',Object.entries(maps).map(([name,monsters])=>({name,monsters,region:name.split(/[：:]/)[0]})));
+const itemIds=new Map();for(const [id,name]of Object.entries(raw.item))if(!itemIds.has(name))itemIds.set(name,id);
+await save('monsters',monsters);await save('items',Object.entries(items).map(([name,monsters])=>{const id=itemIds.get(name)||'';const category=id.startsWith('1')?'equipment':id.startsWith('204')?'scrolls':id.startsWith('229')?'books':id.startsWith('2')?'supplies':'other';return {name,monsters,category};}));await save('maps',Object.entries(maps).map(([name,monsters])=>({name,monsters,region:name.split(/[：:]/)[0]})));
 const skillRoot='https://jonesgoober8433-lab.github.io/boa19950303-artale/';
 const base=declaration(await fetchText(skillRoot+'official-data.js'),'allProfessionsData');
 const adv=declaration(await fetchText(skillRoot+'v1124-adventurer.js'),'V1124_ADV');
