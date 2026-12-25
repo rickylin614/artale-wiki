@@ -1,4 +1,4 @@
-import { CLASS_GROUPS, FILTER_DEFAULTS, articleMatchesTopic, buildFilterPanel, changeChip, chipGroup, classGroupFor, itemCategory, jobsForFamily, skillLanding } from './filters.js';
+import { CLASS_GROUPS, FILTER_DEFAULTS, articleMatchesTopic, buildFilterPanel, changeChip, chipGroup, classGroupFor, itemCategory, jobsForFamily, regionMatches, skillLanding } from './filters.js';
 const $=s=>document.querySelector(s);
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Number(n).toLocaleString('zh-TW');
@@ -46,7 +46,7 @@ function renderResults() {
       const text = [m.name, m.id, ...m.drops, ...m.maps, ...(m.name === '刺鰭魚之屋' ? ['魚屋'] : [])].join(' ');
       const category = !state.category || (state.category === 'drops' && m.drops.length) || (state.category === 'unknown' && m.resistanceStatus === 'unknown') || (state.category === 'heal' && m.resistance.some((r) => r.element === '治癒'));
       const element = !state.element || m.resistance.some((r) => r.element + r.state === state.element || (r.element === '全屬性' && state.element.endsWith('抗性')));
-      return (state.showAll || m.drops.length || m.maps.length) && matches(text) && category && element && (!state.region || m.maps.some((n) => n.split(/[：:]/)[0] === state.region)) && (state.min === '' || m.level >= Number(state.min)) && (state.max === '' || m.level <= Number(state.max));
+      return (state.showAll || m.drops.length || m.maps.length) && matches(text) && category && element && ((!state.region && !state.regionGroup) || m.maps.some((n) => regionMatches(n.split(/[：:]/)[0], state))) && (state.min === '' || m.level >= Number(state.min)) && (state.max === '' || m.level <= Number(state.max));
     }).sort((a, b) => a.level - b.level || nf(a, b));
     output = pageSlice(list, (rows) => `<div class="monster-grid">${rows.map(monsterCard).join('')}</div>`);
   }
@@ -55,7 +55,7 @@ function renderResults() {
     output = pageSlice(list, (rows) => `<div class="item-grid">${rows.map((i) => `<a class="item-card" href="#item/${encodeURIComponent(i.name)}"><span class="item-symbol">◇</span><div><h3>${escape(i.name)}</h3><p>${i.monsters.length} 種掉落怪物</p><small>${i.monsters.slice(0, 3).map((id) => escape(findM(id)?.name)).join(' · ')}</small></div><span>↗</span></a>`).join('')}</div>`);
   }
   if (state.page === 'maps') {
-    const list = db.maps.filter((m) => (!state.region || m.region === state.region) && matches(m.name + ' ' + m.monsters.map((id) => findM(id)?.name).join(' ')) && m.monsters.some((id) => {
+    const list = db.maps.filter((m) => regionMatches(m.region, state) && matches(m.name + ' ' + m.monsters.map((id) => findM(id)?.name).join(' ')) && m.monsters.some((id) => {
       const level = findM(id)?.level;
       return (state.min === '' || level >= Number(state.min)) && (state.max === '' || level <= Number(state.max));
     })).sort(nf);

@@ -21,8 +21,20 @@ export const LEVEL_BANDS = [
 export const FILTER_DEFAULTS = {
   q: '', region: '', element: '', min: '', max: '', family: '', job: '', tier: '',
   category: '', levelBand: '', sourceStatus: '', mode: '', topic: '', type: '',
-  budget: 'all', sourceTab: '', showAll: false, pageNum: 1,
+  budget: 'all', sourceTab: '', regionGroup: '', showAll: false, pageNum: 1,
 };
+
+const MAIN_REGIONS = ['楓之島', '維多利亞', '天空之城', '冰原雪域', '水世界', '玩具城', '地球防衛總部', '童話村', '神木村', '時間神殿', '艾靈森林', '耶雷弗', '納希沙漠', '桃花仙境', '靈藥幻境'];
+const TOUR_REGIONS = ['新加坡', '日本', '台北101', '泰國', '新葉城', '黃金海岸', '西門町', '馬來西亞', '馬來西亞西島', '少林寺', '昭和村'];
+const COMMON_REGIONS = ['維多利亞', '玩具城', '神木村', '時間神殿', '艾靈森林', '新加坡', '日本', '台北101'];
+
+export function regionGroupFor(region) {
+  return MAIN_REGIONS.includes(region) ? 'main' : TOUR_REGIONS.includes(region) ? 'tour' : 'other';
+}
+
+export function regionMatches(region, state) {
+  return (!state.region || region === state.region) && (!state.regionGroup || regionGroupFor(region) === state.regionGroup);
+}
 
 const ITEM_CATEGORIES = [
   ['equipment', '裝備'], ['scrolls', '卷軸'], ['books', '技能書'],
@@ -90,8 +102,10 @@ export function buildFilterPanel(db, state, searchInput) {
   }
 
   if (state.page === 'monsters' || state.page === 'maps') {
-    const regions = [...new Set(db.maps.map((m) => m.region))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
-    groups += chipGroup('探索地區', 'region', [{ value: '', label: '全部地區' }, ...regions.map((r) => ({ value: r, label: r }))], state, 'region-group');
+    const allRegions = [...new Set(db.maps.map((m) => m.region))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+    const regions = state.regionGroup ? allRegions.filter((r) => regionGroupFor(r) === state.regionGroup) : [...new Set([...COMMON_REGIONS.filter((r) => allRegions.includes(r)), ...(state.region ? [state.region] : [])])];
+    groups += chipGroup('區域分類', 'regionGroup', [{ value: '', label: '所有區域' }, { value: 'main', label: '主要地區' }, { value: 'tour', label: '世界旅遊' }, { value: 'other', label: '其他區域' }], state);
+    groups += chipGroup(state.regionGroup ? '選擇地區' : '常用地區', 'region', [{ value: '', label: state.regionGroup ? '整個分類' : '全部地區' }, ...regions.map((r) => ({ value: r, label: r }))], state, 'region-group');
     groups += chipGroup('怪物等級', 'levelBand', LEVEL_BANDS, state);
   }
 
@@ -138,6 +152,7 @@ export function changeChip(state, key, value, db) {
     state.min = band.min;
     state.max = band.max;
   }
+  if (key === 'regionGroup') state.region = '';
 }
 
 export function skillLanding() {
