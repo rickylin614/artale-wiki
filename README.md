@@ -1,0 +1,74 @@
+# Artale Wiki · 冒險筆記
+
+繁中 Artale 靜態資料站。獨立專案，不依賴 japanword 或後端服務。
+
+- 網站：https://rickylin614.github.io/artale-wiki/
+- 個人首頁：https://rickylin614.github.io/ （導向本站）
+- 怪物、掉落道具、地圖雙向查詢與可分享的詳細頁
+- 17 職業技能索引；官方 11/24 改版表優先
+- 純新手與有預算路線、拆魚屋／租增益成本比較
+- 祝福角色養成參考、巴哈攻略與問題索引
+- 桌面／手機介面，搜尋 `/` 快捷鍵
+
+## 本機啟動與驗證
+
+需求：Node.js 24 以上。
+
+```sh
+npm ci
+npx playwright install chromium
+npm run preview
+```
+
+開啟 http://127.0.0.1:4173 。驗證與靜態輸出：
+
+```sh
+npm test
+npm run build
+```
+
+`dist/` 只包含網站與正規化事實資料。原文快取、套件、測試輸出及本機盤點不部署。
+
+## 資料與更新
+
+`data/manifest.json` 記錄資料來源網址、取得日期、SHA-256 與收錄統計。日期代表取得日，不代表來源內容已在遊戲內重新測試。
+
+```sh
+npm run collect
+npm run collect:forum
+npm run editorial
+npm test
+npm run build
+```
+
+採集腳本讀取公開資料；不執行遠端 JavaScript，只解析可直接讀取的資料常數。計算式與未公開數值留空。論壇掃描僅 Artale 分板前八頁，取首篇更新日，限攻略與相關問題；不宣稱完整採集全站。遇到 429 應停止，使用既有快照，不重試繞過限制。
+
+`scripts/editorial.mjs` 是人工選文與編輯摘要；新文章應先人工核實適用職業、機體、版本與條件再補入。第三方來源改變結構時，採集應修正並重新測試。公開站不會自動在使用者瀏覽時抓第三方網站。
+
+`node scripts/collect.mjs --offline` 可在本機已有 `.cache/` 的情況下重新正規化，屬轉換日，不代表重新連線取得。首次採集的原始時間另保存在 receipts 中。
+
+## 來源與版本界線
+
+| 來源 | 用途 |
+| --- | --- |
+| [Artale Drop](https://a2983456456.github.io/artale-drop/) | 公開的怪物、掉落、地圖事實；其自身說明資料多來自 Artale Monster Database |
+| [Artale 官方](https://artale.live/tw/patch-notes/cygnus-knights/flamewizard) | 各職業官方改版前後表格 |
+| [阿泰爾工具箱](https://jonesgoober8433-lab.github.io/boa19950303-artale/index.html) | 技能事實基底與11/24版本索引，不複製作者介面或說明文章 |
+| [ArtaleMapleStory](https://www.artalemaplestory.com/zh) | 只對6隻新加坡怪物核對 HP／EXP，保留來源差異，不鏡像其資料庫 |
+| [巴哈 Artale 分板](https://forum.gamer.com.tw/B.php?bsn=79354&subbsn=12) | 攻略及問題的來源索引，少量摘要與原創編輯建議 |
+| [楓情報](https://kafuffu20.com/artale/) | 補充查詢連結；[條款](https://kafuffu20.com/terms.html)限制自動大量採集與匯入，本站不批次匯入 |
+| [楓葉之城](http://www.crazygame.idv.tw/maple/) | 舊版事實參考表，獨立於 Artale，不作現行版本練功結論 |
+
+抗性空白表示未知，不等於一般×1。只有列出的元素才有證據；不能把其他元素推定正常。資料收錄不代表當前服已開放；掉落清單不提供機率。
+
+來源有少數不同怪物共用相同圖片 ID；本站用獨立記錄鍵保存，不合併或替原站猜測真正 ID。來源 ID 與重複警示在詳情中顯示。
+
+本機 MapleStory Worlds 快取只做有範圍、唯讀盤點；未取得可驗證的明文抗性表。未讀取遊戲記憶體、未解密二進位快取。本機路徑、記錄檔及資產不會公開。`scripts/audit-local.mjs` 僅供明確授權下本機執行。
+
+## 發布
+
+`main` 推送會執行 Playwright 功能／資料關聯檢查，通過後建置 `dist/` 並部署 GitHub Pages。資料蒐集不在 CI 中自動執行，避免未經檢視的新資料直接發布。
+
+前端沒有執行期 npm 依賴。Cheerio 等只供本機匯入，Playwright 只供測試；不部署到網頁。第三方 parser 的相容版本仍可能有開發期 advisory，應持續追蹤上游修補，避免對不受信任／超大資料執行匯入。
+
+本站原創介面與編輯內容不授予第三方遊戲資料的再授權。遊戲名稱、數值及素材權利歸原權利人；原文內容與整理歸各來源作者。公開 repo 不等於第三方素材可任意再利用。

@@ -1,0 +1,2 @@
+import {chromium}from'playwright';import{mkdir}from'node:fs/promises';
+await mkdir('.cache/screenshots',{recursive:true});const browser=await chromium.launch();for(const [name,width,height]of[['desktop',1440,1100],['mobile',390,844]]){const page=await browser.newPage({viewport:{width,height}});await page.goto('http://127.0.0.1:4173');await page.locator('.hero').waitFor();await page.screenshot({path:'.cache/screenshots/home-'+name+'.png',fullPage:true});await page.close();}await browser.close();

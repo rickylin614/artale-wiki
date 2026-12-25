@@ -1,0 +1,6 @@
+import{mkdir,copyFile,cp,readFile,writeFile}from'node:fs/promises';
+await mkdir('dist/data',{recursive:true});
+for(const name of ['index.html','styles.css','app.js','favicon.svg'])await copyFile(name,'dist/'+name);
+for(const name of ['monsters','items','maps','skills','manifest','guides','articles','legacy','forum-audit'])await copyFile('data/'+name+'.json','dist/data/'+name+'.json');
+await writeFile('dist/.nojekyll','');
+const m=JSON.parse(await readFile('data/manifest.json','utf8'));console.log('Static artifact ready:',m.stats);

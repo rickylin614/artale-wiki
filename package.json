@@ -1,0 +1,27 @@
+{
+  "name": "artale-wiki",
+  "version": "1.0.0",
+  "description": "Artale Traditional Chinese wiki with source-aware data and budget-based leveling guides",
+  "scripts": {
+    "test": "playwright test",
+    "collect": "node scripts/collect.mjs",
+    "collect:forum": "node scripts/collect-forum.mjs",
+    "editorial": "node scripts/editorial.mjs",
+    "preview": "node scripts/serve.mjs",
+    "build": "node scripts/build.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "acorn": "^8.19.2",
+    "cheerio": "^1.2.0"
+  },
+  "overrides": {
+    "css-what": "^8.1.0",
+    "parse5": "^8.1.1"
+  },
+  "private": true
+}
