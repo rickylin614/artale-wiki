@@ -13,7 +13,7 @@ export function initializeSiteControls(db){
     const matches=s=>s.toLocaleLowerCase().includes(q),rows=[];
     for(const m of db.monsters.filter(m=>matches(m.name)).slice(0,3))rows.push({href:'#monster/'+m.id,title:m.name,type:'怪物 · Lv.'+m.level,art:artwork('monster',m,'mini-avatar')});
     for(const s of skills.filter(s=>matches(s.name+' '+s.job)).slice(0,4))rows.push({href:'#skill/'+encodeURIComponent(s.jobId+'~'+s.id),title:s.name,type:s.job,art:artwork('skill',s,'mini-avatar')});
-    for(const m of db.maps.filter(m=>matches(m.name)).slice(0,2))rows.push({href:'#map/'+encodeURIComponent(m.name),title:m.name,type:'地圖',art:''});
+    for(const m of db.maps.filter(m=>matches([m.name,m.id,m.gameId,...(m.aliases||[])].join(' '))).slice(0,2))rows.push({href:'#map/'+encodeURIComponent(m.id),title:m.displayName,type:'地圖',art:''});
     for(const i of db.items.filter(i=>matches(i.name)).slice(0,2))rows.push({href:'#item/'+encodeURIComponent(i.name),title:i.name,type:'道具',art:artwork('item',i,'mini-avatar')});
     results.innerHTML=rows.length?rows.map((r,i)=>`<a class="global-result" id="global-option-${i}" role="option" aria-selected="false" href="${esc(r.href)}">${r.art}<span>${esc(r.title)}</span><small>${esc(r.type)}</small></a>`).join(''):'<div class="global-empty" role="status">找不到相關資料，試試其他名稱。</div>';
     results.hidden=false;input.setAttribute('aria-expanded','true');

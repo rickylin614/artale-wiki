@@ -1,4 +1,5 @@
 import {artwork} from './illustrations.js';
+import {resolveMap} from './scripts/map-catalog.mjs';
 import {renderMonsterDetail,renderRelatedDetail} from './detail-view.js';
 import {initializeSiteControls,closeGlobalSearch} from './site-controls.js';
 import { renderSkillDetail, selectSkillLevel, renderSkillCard } from './skill-view.js';
@@ -37,7 +38,7 @@ function filters() {
 function render(){
   nav();$('#breadcrumb').textContent='冒險資料庫 / '+labels[state.page];document.body.dataset.page=state.page;let html='';
   if(state.page==='home')html=home();
-  if(state.page==='monsters')html=pageHead('ARTALE 阿泰爾 · 資料庫','怪物圖鑑','依地區、等級與屬性找怪物，查詢血量、經驗與掉落物。')+filters()+note('「未記載」不等於沒有抗性；資料收錄不代表目前繁中服已開放。')+'<div id="results" aria-live="polite"></div>';
+  if(state.page==='monsters')html=pageHead('ARTALE 阿泰爾 · 資料庫','怪物圖鑑','依地區、等級與屬性找怪物，查詢血量、經驗與掉落物。')+filters()+note('「未記載」不等於沒有抗性；資料收錄不代表目前繁中服已開放。已收錄 1,008 筆怪物圖片；26 筆舊活動字母怪的原圖仍缺。')+'<div id="results" aria-live="polite"></div>';
   if(state.page==='items')html=pageHead('ARTALE 阿泰爾 · 資料庫','道具圖鑑','搜尋裝備、卷軸與素材，反查掉落怪物及出沒地圖。')+filters()+'<div id="results" aria-live="polite"></div>';
   if(state.page==='maps')html=pageHead('ARTALE 阿泰爾 · 資料庫','地圖圖鑑','依地區探索下一張地圖，查看出沒怪物與等級。')+filters()+'<div id="results" aria-live="polite"></div>';
   if(state.page==='skills')html=pageHead('ARTALE 阿泰爾 · 資料庫','技能','選擇職業，查看一轉到四轉的所有技能與每個等級的效果。')+filters()+`<details class="catalog-note"><summary>ⓘ 版本與逐級資料說明</summary>${note('每個技能皆可選擇 Lv.1 到滿級。數值區分官方記載與來源參考，未確認的等級保持待確認。')}</details>`+'<div id="results" aria-live="polite"></div>';
@@ -65,11 +66,11 @@ function renderResults() {
     output = pageSlice(list, (rows) => `<div class="item-grid">${rows.map((i) => `<a class="item-card" href="#item/${encodeURIComponent(i.name)}">${artwork('item',i,'item-symbol')}<div><h3>${escape(i.name)}</h3><p>${i.monsters.length} 種掉落怪物</p><small>${i.monsters.slice(0, 3).map((id) => escape(findM(id)?.name)).join(' · ')}</small></div><span>↗</span></a>`).join('')}</div>`);
   }
   if (state.page === 'maps') {
-    const list = db.maps.filter((m) => regionMatches(m.region, state) && matches(m.name + ' ' + m.monsters.map((id) => findM(id)?.name).join(' ')) && m.monsters.some((id) => {
+    const list = db.maps.filter((m) => regionMatches(m.region, state) && matches([m.name,m.id,m.gameId,...(m.aliases||[])].join(' ') + ' ' + m.monsters.map((id) => findM(id)?.name).join(' ')) && m.monsters.some((id) => {
       const level = findM(id)?.level;
       return (state.min === '' || level >= Number(state.min)) && (state.max === '' || level <= Number(state.max));
     })).sort(nf);
-    output = pageSlice(list, (rows) => `<div class="item-grid">${rows.map((m) => `<a class="item-card" href="#map/${encodeURIComponent(m.name)}"><span class="item-symbol">▧</span><div>${badge(m.region)}<h3>${escape(m.name.split(/[：:]/).slice(1).join('：') || m.name)}</h3><p>${m.monsters.length} 種怪物 · Lv.${Math.min(...m.monsters.map((id) => findM(id)?.level || 0))}–${Math.max(...m.monsters.map((id) => findM(id)?.level || 0))}</p><small>${m.monsters.slice(0, 3).map((id) => escape(findM(id)?.name)).join(' · ')}</small></div><span>↗</span></a>`).join('')}</div>`);
+    output = pageSlice(list, (rows) => `<div class="item-grid">${rows.map((m) => `<a class="item-card" href="#map/${encodeURIComponent(m.id)}"><span class="item-symbol">▧</span><div>${badge(m.region)}<h3>${escape(m.name.split(/[：:]/).slice(1).join('：') || m.name)}</h3><p>${m.monsters.length} 種怪物 · Lv.${Math.min(...m.monsters.map((id) => findM(id)?.level || 0))}–${Math.max(...m.monsters.map((id) => findM(id)?.level || 0))}</p><small>${m.monsters.slice(0, 3).map((id) => escape(findM(id)?.name)).join(' · ')}</small><small class="map-identity">${m.gameId?'地圖 ID '+escape(m.gameId):'記錄鍵 '+escape(m.id)}</small></div><span>↗</span></a>`).join('')}</div>`);
   }
   if (state.page === 'skills') {
   if (!state.family && !state.job && !state.q.trim()) {
@@ -118,7 +119,7 @@ function table(t){return `<div class="table-wrap"><table><thead><tr>${t.headers.
 function showDetail(kind,id){
   let html='';
   if(kind==='monster'){const m=findM(id);if(!m)return unknown();html=renderMonsterDetail(m);}
-  if(kind==='item'||kind==='map'){const row=(kind==='item'?db.items:db.maps).find(x=>x.name===id);if(!row)return unknown();html=renderRelatedDetail(row,kind,row.monsters.map(findM).filter(Boolean),monsterCard);}
+  if(kind==='item'||kind==='map'){const result=kind==='map'?resolveMap(db.maps,id):null;const row=kind==='item'?db.items.find(x=>x.name===id):result.row;if(result?.kind==='ambiguous'){html=`<h1>請選擇地圖</h1><p>這個名稱對應多筆地圖，請依地區與識別碼選擇。</p><div class="tags">${result.rows.map(m=>`<a class="map-tag" href="#map/${encodeURIComponent(m.id)}">${escape(m.displayName)} · ${escape(m.gameId||m.id)}</a>`).join('')}</div>`;}else{if(!row)return unknown();html=renderRelatedDetail(row,kind,row.monsters.map(findM).filter(Boolean),monsterCard);}}
   if(kind==='skill'){const [jobId,skillId]=id.split('~'),job=db.skills.find(j=>j.id===jobId),skill=job?.skills.find(s=>s.id===skillId);if(!skill)return unknown();const selected=new URLSearchParams(location.hash.split('?')[1]||'').get('level');html=renderSkillDetail(job,skill,selected||1);}
   $('#detail-body').innerHTML=html;document.body.classList.add('detail-open');if(!$('#detail').open)$('#detail').show();$('#detail').scrollTop=0;
 }

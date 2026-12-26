@@ -64,9 +64,9 @@ npm run build
 | [Artale Drop](https://a2983456456.github.io/artale-drop/) | 公開的怪物、掉落、地圖事實；其自身說明資料多來自 Artale Monster Database |
 | [Artale 官方](https://artale.live/tw/patch-notes/cygnus-knights/flamewizard) | 各職業官方改版前後表格 |
 | [阿泰爾工具箱](https://jonesgoober8433-lab.github.io/boa19950303-artale/index.html) | 技能事實基底與11/24版本索引，不複製作者介面或說明文章 |
-| [ArtaleMapleStory](https://www.artalemaplestory.com/zh) | 只對6隻新加坡怪物核對 HP／EXP，保留來源差異，不鏡像其資料庫 |
+| [ArtaleMapleStory](https://www.artalemaplestory.com/zh) | 對6隻新加坡怪物核對 HP／EXP，並參考地圖所屬地區；保留來源差異 |
 | [巴哈 Artale 分板](https://forum.gamer.com.tw/B.php?bsn=79354&subbsn=12) | 攻略及問題的來源索引，少量摘要與原創編輯建議 |
-| [楓情報](https://kafuffu20.com/artale/) | 補充查詢連結；[條款](https://kafuffu20.com/terms.html)限制自動大量採集與匯入，本站不批次匯入 |
+| [楓情報](https://kafuffu20.com/artale/) | 介面參考、地圖名稱與英文名對照及補充查詢連結；不匯入其技能數值或說明文章 |
 | [楓葉之城](http://www.crazygame.idv.tw/maple/) | 舊版事實參考表，獨立於 Artale，不作現行版本練功結論 |
 
 抗性空白表示未知，不等於一般×1。只有列出的元素才有證據；不能把其他元素推定正常。資料收錄不代表當前服已開放；掉落清單不提供機率。
@@ -82,3 +82,11 @@ npm run build
 前端沒有執行期 npm 依賴。Cheerio 等只供本機匯入，Playwright 只供測試；不部署到網頁。第三方 parser 的相容版本仍可能有開發期 advisory，應持續追蹤上游修補，避免對不受信任／超大資料執行匯入。
 
 本站原創介面與編輯內容不授予第三方遊戲資料的再授權。遊戲名稱、數值及素材權利歸原權利人；原文內容與整理歸各來源作者。公開 repo 不等於第三方素材可任意再利用。
+
+## 怪物圖像與地圖識別
+
+怪物圖像快照共 1,008 / 1,034 筆：403 筆取自 Artale Drop 的 `image/{中文怪物名稱}.png`，另外 605 筆使用 MapleStory.IO 原版圖像參考；不以原版圖像版本推定 Artale 數值。26 筆舊活動字母怪 A–Z 尚無可用原圖，介面明示缺圖。圖片保存在 `assets/monsters/`，各筆來源列於 `data/monster-artwork.json`，可執行 `npm run collect:monster-artwork` 更新。原站三筆 PNG 網址實為 GIF，本站保留正確檔案格式。
+
+地圖以穩定記錄鍵連結，名稱不作唯一主鍵。原始 1,024 個名稱經核對為 1,019 筆地圖；僅合併已對應同一參考 ID、名稱與地區相符的五組別名。818 筆含原版版本參考 ID，其餘保留獨立來源鍵；這不代表已由 Artale 客戶端驗證 ID。區域依原始明確地區、楓情報名稱／英文名與 ArtaleMapleStory 地區頁交叉對照，未確認者保留「區域待核對」，不再用「隱藏地圖」作為地區分類。原始隱藏名稱仍可搜尋與連結。存在名稱、區域或版本對應衝突時不強行合併。
+
+`data/map-identities.json` 保留原始名稱對應、候選 ID 與參考來源。`scripts/collect-map-identities.mjs` 使用本機 `.cache/map-catalog-reference.json`、`.cache/map-regions-reference.json`、GMS83／TMS209 地圖名稱索引重建對應；來源快取不公開上傳。一般採集會套用已檢視的識別對應，避免更新後退回僅按名稱分類。

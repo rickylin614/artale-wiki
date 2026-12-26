@@ -91,5 +91,8 @@ html[data-theme=dark] :is(td,tbody th,.resistance-matrix>div,.reference-effect){
 html[data-theme=dark] #detail .inspector-heading h3{color:#e8bb78}
 html[data-theme=dark] :is(.filter-refinements input[type=number],.calc-fields input){color:#e9cba0}
 main{padding-top:28px}
+.map-identity{display:block;overflow-wrap:anywhere;margin-top:6px;font-size:10px;color:var(--muted)}
+.missing-art .art-fallback{font-size:10px;line-height:1.5;text-align:center;white-space:normal}
+.detail-section code{overflow-wrap:anywhere}
 @media(max-width:760px){.workspace-meta .version{right:16px;top:17px}main{padding-top:24px}.page-head .eyebrow{padding-right:120px;font-size:9px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

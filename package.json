@@ -8,7 +8,8 @@
     "collect:forum": "node scripts/collect-forum.mjs",
     "editorial": "node scripts/editorial.mjs",
     "preview": "node scripts/serve.mjs",
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "collect:monster-artwork": "node scripts/collect-monster-artwork.mjs"
   },
   "keywords": [],
   "author": "",

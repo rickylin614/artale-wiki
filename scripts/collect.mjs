@@ -4,6 +4,7 @@ import * as cheerio from 'cheerio';
 import {readDataConstant,readNestedDataValue} from './source-data.mjs';
 import {extractOfficialPanels} from './official-skill-panels.mjs';
 import {levelCoverage} from '../skill-levels.mjs';
+import {buildMapCatalog} from './map-catalog.mjs';
 const offline=process.argv.includes('--offline');
 const stamp=new Date().toISOString();
 await mkdir('.cache',{recursive:true});await mkdir('data',{recursive:true});
@@ -25,7 +26,7 @@ function resistance(code){
  for(let i=0;i<code.length;){if(code.slice(i,i+2)==='HS'){out.push({element:'治癒',state:'可傷害'});i+=2;continue;}const e=labels[code[i]],s=states[code[i+1]];if(e&&s){out.push({element:e,state:s});i+=2;}else{i++;}}
  return out;
 }
-const monsters=Object.entries(raw.mob).filter(([n])=>n).map(([name,v])=>({
+let monsters=Object.entries(raw.mob).filter(([n])=>n).map(([name,v])=>({
  id:String(v[8]||name).replace('.img.xml',''),name,level:v[0],hp:v[1],mp:v[2],exp:v[3],pdef:v[4],mdef:v[5],eva:v[6],accuracy:v[7],
  resistance:resistance(v[9]||''),resistanceCode:v[9]||null,resistanceStatus:resistance(v[9]||'').length?'source-listed':'unknown',
  maps:Object.keys(raw.map[name]||{}).filter(x=>x!=='野王BOSS'),drops:raw.drop_data[name]||[],dropStatus:raw.drop_data[name]?'source-listed':'unknown',
@@ -42,9 +43,11 @@ for(const slug of ['slimy','mr-anchor','slygie','veetron','petrifighter','montre
  const target=monsters.find(m=>m.name===name||({slimy:'幽靈清潔工','mr-anchor':'幽靈船員',slygie:'史萊奇',veetron:'維壯',petrifighter:'石化戰士',montrecer:'蒙特雷瑟'})[slug]===m.name);
  if(target){let content=card.text();const nums={};for(const [k,label]of [['hp','HP'],['exp','EXP']]){const r=content.match(new RegExp(label+'[：:]\\s*([\\d,]+)'));if(r)nums[k]=Number(r[1].replaceAll(',',''));}target.crossChecks.push({url,fields:nums,note:'僅交叉核對基礎數值；頁面未明示的抗性維持未知。'});}
 }
-const items={};const maps={};for(const m of monsters){for(const n of m.drops)(items[n]??=[]).push(m.id);for(const n of m.maps)(maps[n]??=[]).push(m.id);}
+const imageData=JSON.parse(await readFile('data/monster-artwork.json','utf8'));monsters=monsters.map(m=>({...m,image:imageData.records[m.id]||null}));
+const identityData=JSON.parse(await readFile('data/map-identities.json','utf8'));const catalog=buildMapCatalog(monsters,raw.map,identityData.records);monsters=catalog.monsters;
+const items={};const maps=catalog.maps;for(const m of monsters){for(const n of m.drops)(items[n]??=[]).push(m.id);}
 const itemIds=new Map();for(const [id,name]of Object.entries(raw.item))if(!itemIds.has(name))itemIds.set(name,id);
-await save('monsters',monsters);await save('items',Object.entries(items).map(([name,monsters])=>{const id=itemIds.get(name)||'';const category=id.startsWith('1')?'equipment':id.startsWith('204')?'scrolls':id.startsWith('229')?'books':id.startsWith('2')?'supplies':'other';return {name,monsters,category};}));await save('maps',Object.entries(maps).map(([name,monsters])=>({name,monsters,region:name.split(/[：:]/)[0]})));
+await save('monsters',monsters);await save('items',Object.entries(items).map(([name,monsters])=>{const id=itemIds.get(name)||'';const category=id.startsWith('1')?'equipment':id.startsWith('204')?'scrolls':id.startsWith('229')?'books':id.startsWith('2')?'supplies':'other';return {name,monsters,category};}));await save('maps',maps);
 const skillRoot='https://jonesgoober8433-lab.github.io/boa19950303-artale/';
 const base=declaration(await fetchText(skillRoot+'official-data.js'),'allProfessionsData');
 const adv=declaration(await fetchText(skillRoot+'v1124-adventurer.js'),'V1124_ADV');
@@ -105,6 +108,6 @@ for(let i=1;i<=18;i++){
  for(const e of rows){const v=$(e).children('td').map((i,x)=>$(x).text().trim()).get();if(v.length===12&&/^\d+$/.test(v[2])){legacy.push({name:v[1],level:Number(v[2]),hp:v[3],mp:v[4],exp:v[5],source:url,scope:'legacy-maplestory'});}}
 }
 await save('legacy',legacy);
-const stats={monsters:monsters.length,withDrops:monsters.filter(m=>m.drops.length).length,items:Object.keys(items).length,maps:Object.keys(maps).length,jobs:jobs.length,skills:jobs.reduce((n,j)=>n+j.skills.length,0),officialSkills:jobs.reduce((n,j)=>n+j.skills.filter(s=>s.status==='official').length,0),legacy:legacy.length,unknownResistance:monsters.filter(m=>m.resistanceStatus==='unknown').length};
+const stats={monsters:monsters.length,withDrops:monsters.filter(m=>m.drops.length).length,items:Object.keys(items).length,maps:maps.length,mapsWithGameId:maps.filter(m=>m.gameId).length,monsterImages:monsters.filter(m=>m.image).length,jobs:jobs.length,skills:jobs.reduce((n,j)=>n+j.skills.length,0),officialSkills:jobs.reduce((n,j)=>n+j.skills.filter(s=>s.status==='official').length,0),legacy:legacy.length,unknownResistance:monsters.filter(m=>m.resistanceStatus==='unknown').length};
 stats.skillLevels=jobs.reduce((n,j)=>n+j.skills.reduce((m,s)=>m+s.max,0),0);stats.availableSkillLevels=jobs.reduce((n,j)=>n+j.skills.reduce((m,s)=>m+s.levelCoverage.available,0),0);stats.officialSkillLevels=jobs.reduce((n,j)=>n+j.skills.reduce((m,s)=>m+s.levelCoverage.official,0),0);
 await save('manifest',{schema:1,collectedAt:receipts.map(r=>r.retrievedAt).sort().at(-1),generatedAt:stamp,offline,stats,sources:receipts});console.log(stats);
