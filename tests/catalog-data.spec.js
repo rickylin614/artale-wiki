@@ -2,6 +2,20 @@ const {test,expect}=require('@playwright/test');
 const fs=require('node:fs');
 const load=name=>JSON.parse(fs.readFileSync(`data/${name}.json`));
 
+test('name review distinguishes damaged text, placeholders and legitimate abbreviations',async()=>{
+ const {nameQuality,displayName}=await import('../name-quality.mjs');
+ for(const name of ['CD盒','搞怪CD','火獨眼獸 GL','野狼(pvp)','烏魯莊園 II','毒術大師 III','字母怪A'])expect(nameQuality(name)).toBe('reviewed');
+ expect(nameQuality('損壞\uFFFD名稱')).toBe('encoding');expect(nameQuality('abc]')).toBe('placeholder');expect(nameQuality('Mirror Ghost')).toBe('untranslated');
+ const audit=load('name-audit');expect(audit.totalNames).toBe(5805);expect(audit.counts.encoding||0).toBe(0);expect(audit.counts.placeholder).toBe(4);
+ const record={name:'aaa',id:'9400509'};expect(displayName(record)).toBe('名稱待確認 · 9400509');expect(record.name).toBe('aaa');
+});
+
+test('name audit is visible and uncertain names keep their source and image',async({page})=>{
+ await page.goto('/#sources');await expect(page.locator('#name-audit')).toContainText('5,805');await page.locator('#name-audit summary').click();await expect(page.locator('#name-audit tbody tr')).toHaveCount(41);
+ await page.locator('#name-audit').getByRole('link',{name:'aaa',exact:true}).click();await expect(page.locator('dialog h1')).toHaveText('名稱待確認 · 9400509');await expect(page.locator('dialog')).toContainText('來源原名：aaa');await expect(page.locator('dialog .profile-art img')).toBeVisible();
+ await page.goto('/#monsters?q=aaa&showAll=true');await expect(page.locator('.monster-card h3').first()).toContainText('名稱待確認');await expect(page.locator('.monster-card .name-quality').first()).toContainText('來源名稱待確認');
+});
+
 test('monster artwork files are valid, complete against the manifest and name-based for reused IDs',async()=>{
  const monsters=load('monsters'),art=load('monster-artwork');let available=0;
  for(const m of monsters){

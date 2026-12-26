@@ -1,4 +1,5 @@
 import {artwork} from './illustrations.js';
+import {displayName} from './name-quality.mjs';
 const $=s=>document.querySelector(s);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function closeGlobalSearch(){
@@ -11,7 +12,7 @@ export function initializeSiteControls(db){
     const q=input.value.trim().toLocaleLowerCase();active=-1;input.removeAttribute('aria-activedescendant');
     if(!q){closeGlobalSearch();return;}
     const matches=s=>s.toLocaleLowerCase().includes(q),rows=[];
-    for(const m of db.monsters.filter(m=>matches(m.name)).slice(0,3))rows.push({href:'#monster/'+m.id,title:m.name,type:'怪物 · Lv.'+m.level,art:artwork('monster',m,'mini-avatar')});
+    for(const m of db.monsters.filter(m=>matches(m.name)).slice(0,3))rows.push({href:'#monster/'+m.id,title:displayName(m),type:'怪物 · Lv.'+m.level,art:artwork('monster',m,'mini-avatar')});
     for(const s of skills.filter(s=>matches(s.name+' '+s.job)).slice(0,4))rows.push({href:'#skill/'+encodeURIComponent(s.jobId+'~'+s.id),title:s.name,type:s.job,art:artwork('skill',s,'mini-avatar')});
     for(const m of db.maps.filter(m=>matches([m.name,m.id,m.gameId,...(m.aliases||[])].join(' '))).slice(0,2))rows.push({href:'#map/'+encodeURIComponent(m.id),title:m.displayName,type:'地圖',art:''});
     for(const i of db.items.filter(i=>matches(i.name)).slice(0,2))rows.push({href:'#item/'+encodeURIComponent(i.name),title:i.name,type:'道具',art:artwork('item',i,'mini-avatar')});
