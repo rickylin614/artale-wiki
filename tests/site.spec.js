@@ -42,7 +42,22 @@ test('skills start with class choice and preserve nested filters after closing d
  await expect(page.locator('.skill-card')).toHaveCount(7);await expect(page.locator('.skill-card .eyebrow')).toHaveText(Array(7).fill('烈焰巫師 · 2 轉'));
  await page.locator('.skill-card').filter({hasText:'自然力重置'}).click();await expect(page.locator('dialog h1')).toHaveText('自然力重置');await page.getByRole('button',{name:'關閉詳細資料'}).click();await expect(page.getByRole('button',{name:'法師',exact:true})).toHaveAttribute('aria-pressed','true');await expect(page.getByRole('button',{name:'烈焰巫師',exact:true})).toHaveAttribute('aria-pressed','true');await expect(page.getByRole('button',{name:'2 轉',exact:true})).toHaveAttribute('aria-pressed','true');
  await page.reload();await expect(page.locator('.skill-card')).toHaveCount(7);await expect(page.getByRole('button',{name:'2 轉',exact:true})).toHaveAttribute('aria-pressed','true');
- await page.getByRole('button',{name:'盜賊',exact:true}).click();await expect(page.getByRole('button',{name:'烈焰巫師',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'暗影神偷',exact:true})).toHaveAttribute('aria-pressed','true');await expect(page.getByRole('button',{name:'全部轉職',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('button',{name:'盜賊',exact:true}).click();await expect(page.getByRole('button',{name:'烈焰巫師',exact:true})).toHaveAttribute('aria-pressed','false');await expect(page.getByRole('button',{name:'暗影神偷',exact:true})).toHaveAttribute('aria-pressed','true');await expect(page.getByRole('button',{name:'全部轉職',exact:true})).toHaveAttribute('aria-pressed','true');
+});
+
+test('all professions can be selected directly and game artwork loads',async({page})=>{
+ await page.goto('/#skills');await expect(page.getByRole('group',{name:'職業分支',exact:true}).getByRole('button')).toHaveCount(19);
+ await page.getByRole('button',{name:'烈焰巫師',exact:true}).click();await expect(page.getByRole('button',{name:'法師',exact:true})).toHaveAttribute('aria-pressed','true');await page.getByRole('button',{name:'1 轉',exact:true}).click();
+ const card=page.locator('.skill-card').filter({hasText:'火牢術'});await card.scrollIntoViewIfNeeded();await expect(card.locator('img')).toBeVisible();await expect(card.locator('img')).toHaveJSProperty('complete',true);expect(await card.locator('img').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+ const nav=await page.locator('#nav .nav-link').first().boundingBox();expect(nav.height).toBeLessThan(60);
+ await page.goto('/#monsters?region='+encodeURIComponent('新加坡'));await page.locator('.monster-card').first().waitFor();
+});
+
+test('global search supports the keyboard and detail pages keep navigation usable',async({page})=>{
+ await page.goto('/');await expect(page.locator('.hero')).toBeVisible();await page.keyboard.press('/');const search=page.getByRole('combobox',{name:'全站搜尋'});await expect(search).toBeFocused();await search.fill('火牢術');await expect(page.getByRole('listbox',{name:'全站搜尋結果'}).getByRole('option').first()).toContainText('火牢術');await search.press('ArrowDown');await search.press('Enter');await expect(page.locator('.skill-profile h1')).toHaveText('火牢術');await expect(page.locator('.skill-level-table tbody tr')).toHaveCount(20);
+ await page.locator('#nav').getByRole('link',{name:'怪物與掉落',exact:true}).click();await expect(page.locator('dialog')).not.toBeVisible();await expect(page.locator('.page-head h1')).toHaveText('怪物圖鑑');
+ await page.getByRole('button',{name:'切換深色模式'}).click();await expect(page.locator('html')).toHaveAttribute('data-theme','dark');await page.reload();await expect(page.getByRole('button',{name:'切換淺色模式'})).toHaveAttribute('aria-pressed','true');await page.getByRole('button',{name:'切換淺色模式'}).click();await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+ await page.setViewportSize({width:360,height:800});await search.fill('史萊奇');await expect(page.getByRole('listbox')).toBeVisible();await search.press('Escape');await expect(page.getByRole('listbox')).not.toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
 });
 test('all catalog pages offer clickable subcategories with no dropdowns',async({page})=>{
  await page.goto('/#monsters');await page.getByRole('button',{name:'新加坡',exact:true}).click();await page.getByRole('button',{name:'121–150',exact:true}).click();await expect(page.getByRole('button',{name:'新加坡',exact:true})).toHaveAttribute('aria-pressed','true');await expect(page.locator('.monster-card').first()).toBeVisible();for(const text of await page.locator('.monster-card .level').allTextContents()){const level=Number(text.replace(/\D/g,''));expect(level).toBeGreaterThanOrEqual(121);expect(level).toBeLessThanOrEqual(150);}

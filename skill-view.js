@@ -1,3 +1,4 @@
+import {artwork} from './illustrations.js';
 import { levelFacts, levelCoverage } from './skill-levels.mjs';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -28,19 +29,27 @@ function changeTable(table) {
   return `<div class="table-wrap"><table><thead><tr>${table.headers.map((header) => `<th>${esc(header)}</th>`).join('')}</tr></thead><tbody>${table.rows.map((row) => `<tr>${row.map((value, i) => `<${i ? 'td' : 'th'}>${esc(value)}</${i ? 'td' : 'th'}>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
-export function renderSkillCard(skill) {
-  const coverage = levelCoverage(skill);
-  const status = skill.status === 'official' ? '官方對照' : skill.status === 'patch-source' ? '技改來源' : '基底參考';
-  return `<a class="skill-card" href="#skill/${encodeURIComponent(skill.jobId + '~' + skill.id)}"><div class="skill-icon">✧</div><div class="skill-card-copy"><span class="eyebrow">${esc(skill.job)} · ${skill.tier === 0 ? '初心技術' : skill.tier + ' 轉'}</span><h3>${esc(skill.name)}</h3><p>Lv.1–${skill.max} · ${coverage.available}/${coverage.total} 級有數值</p></div><span class="badge ${skill.status === 'official' ? 'green' : 'amber'}">${status}</span></a>`;
+export function renderSkillCard(skill){
+  const coverage=levelCoverage(skill),facts=levelFacts(skill,skill.max);
+  const summary=facts.fields.length?facts.fields.slice(0,2).map(f=>f.label+' '+f.after).join(' · '):facts.reference||'逐級數值待確認';
+  const status=skill.status==='official'?'官方對照':skill.status==='patch-source'?'技改來源':'基底參考';
+  return `<a class="skill-card" href="#skill/${encodeURIComponent(skill.jobId+'~'+skill.id)}">${artwork('skill',skill,'skill-icon')}<div class="skill-card-copy"><h3>${esc(skill.name)}</h3><span class="eyebrow">${esc(skill.job)} · ${skill.tier===0?'初心技術':skill.tier+' 轉'}</span><span class="skill-level-range">Lv.1–${skill.max} · ${coverage.available}/${coverage.total} 級有數值</span><p class="skill-max-summary">${esc(summary)}</p></div><span class="badge ${skill.status==='official'?'green':'amber'}">${status}</span></a>`;
 }
 
-export function renderSkillDetail(job, skill, selected = 1) {
-  const coverage = levelCoverage(skill);
-  const prerequisites = Object.entries(skill.pre || {}).map(([name, level]) => `${esc(job.skills.find((s) => s.id === name || s.gameId === name)?.name || name)} ${level} 級`).join('、');
-  const level = Math.min(skill.max, Math.max(1, Number(selected) || 1));
-  const reference = 'https://jonesgoober8433-lab.github.io/boa19950303-artale/index.html';
-  const conditions = (skill.officialPanels || []).filter((p) => !['레벨', 'level', '等級'].includes(p.axis));
-  return `<div class="skill-detail" data-skill-key="${esc(job.id + '~' + skill.id)}"><span class="badge green">${esc(job.name)} / ${skill.tier === 0 ? '初心技術' : skill.tier + ' 轉'}</span><h1>${esc(skill.name)}</h1><p class="skill-detail-intro">查看這個技能從 Lv.1 到 Lv.${skill.max} 的效果與依據。</p><div class="skill-meta-grid"><div><span>最高等級</span><strong>Lv. ${skill.max}</strong></div><div><span>有數值的等級</span><strong>${coverage.available} / ${coverage.total}</strong></div><div><span>官方逐級覆蓋</span><strong>${coverage.official} 級</strong></div></div><div class="prerequisite-line"><span>前置條件</span>${prerequisites || '來源索引未提供，請對照原始頁面。'}</div><section class="skill-level-picker"><div class="section-title"><h2>選擇技能等級</h2><span>Lv.1–${skill.max}</span></div><div class="level-buttons" role="group" aria-label="技能等級">${Array.from({ length: skill.max }, (_, i) => `<button type="button" class="filter-chip ${level === i + 1 ? 'is-selected' : ''}" data-skill-level="${i + 1}" aria-label="Lv. ${i + 1}" aria-pressed="${level === i + 1}">${i + 1}</button>`).join('')}</div></section><section id="level-inspector" class="level-inspector" aria-live="polite">${levelInspector(skill, level)}</section><section class="all-skill-levels"><div class="section-title"><h2>每個等級的效果</h2><span>${skill.max} 個等級</span></div><p class="level-table-note">每一級各自列出。參考值與官方值分開標示，缺資料的等級保留待確認。</p><div class="table-wrap skill-level-table"><table><thead><tr><th>等級</th><th>效果</th><th>依據</th></tr></thead><tbody>${allLevelRows(skill, level)}</tbody></table></div></section>${conditions.map((panel) => `<section class="skill-condition"><h2>${esc(panel.title || panel.axis)}</h2><p class="level-provenance">這張表依「${esc(panel.axis)}」變動，並非技能等級。</p><div class="table-wrap"><table><thead><tr><th>${esc(panel.axis)}</th>${panel.stats.map((s) => `<th>${esc(s.label)}</th>`).join('')}</tr></thead><tbody>${Array.from({ length: panel.to - panel.from + 1 }, (_, i) => `<tr><th>${panel.from + i}</th>${panel.stats.map((s) => `<td>${esc(s.afterText?.[i] ?? s.after?.[i] ?? '未記載')}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`).join('')}${skill.tables?.length ? `<details class="official-change-tables"><summary>官方改版補充表</summary><p class="level-provenance">表頭若列特定等級或數值區間，僅適用於該條件。</p>${skill.tables.map(changeTable).join('')}</details>` : ''}<div class="skill-detail-sources"><h2>資料來源</h2><div>${job.official ? link(job.official, 'Artale 官方職業調整') : ''}${link(reference, '阿泰爾工具箱逐級參考')}${link('https://kafuffu20.com/artale/skills/', '楓情報技能參考頁')}</div><p>楓情報作為補充查詢與操作方式參考；本站未批次匯入其資料庫。</p></div></div>`;
+export function renderSkillDetail(job,skill,selected=1){
+  const coverage=levelCoverage(skill),level=Math.min(skill.max,Math.max(1,Number(selected)||1));
+  const prerequisites=Object.entries(skill.pre||{}).map(([name,n])=>`${esc(job.skills.find(s=>s.id===name||s.gameId===name)?.name||name)} ${n} 級`).join('、');
+  const reference='https://jonesgoober8433-lab.github.io/boa19950303-artale/index.html';
+  const conditions=(skill.officialPanels||[]).filter(p=>!['레벨','level','等級'].includes(p.axis));
+  const profile=`<section class="skill-profile">${artwork('skill',skill,'profile-art')}<div class="skill-profile-copy"><div class="eyebrow">ARTALE 阿泰爾 · 職業技能</div><h1>${esc(skill.name)}</h1><p>${esc(job.name)} · ${skill.tier===0?'初心技術':skill.tier+' 轉技能'}</p></div></section>`;
+  const meta=`<section class="skill-meta-panel"><div class="skill-meta-grid"><div><span>最高等級</span><strong>Lv. ${skill.max}</strong></div><div><span>職業</span><strong>${esc(job.name)}</strong></div><div><span>有數值的等級</span><strong>${coverage.available} / ${coverage.total}</strong></div><div><span>官方逐級覆蓋</span><strong>${coverage.official} 級</strong></div></div><div class="prerequisite-line"><span>前置條件</span>${prerequisites||'來源未提供，請對照遊戲技能說明。'}</div></section>`;
+  const picker=`<section class="skill-level-picker"><div class="section-title"><h2>選擇技能等級</h2><span>Lv.1–${skill.max}</span></div><div class="level-buttons" role="group" aria-label="技能等級">${Array.from({length:skill.max},(_,i)=>`<button type="button" class="filter-chip ${level===i+1?'is-selected':''}" data-skill-level="${i+1}" aria-label="Lv. ${i+1}" aria-pressed="${level===i+1}">${i+1}</button>`).join('')}</div></section>`;
+  const inspector=`<section id="level-inspector" class="level-inspector" aria-live="polite">${levelInspector(skill,level)}</section>`;
+  const all=`<section class="all-skill-levels"><div class="section-title"><h2>每個等級的效果</h2><span>${skill.max} 個等級</span></div><p class="level-table-note">官方逐級值、來源參考與待確認項目分別標示。</p><div class="table-wrap skill-level-table"><table><thead><tr><th>等級</th><th>效果</th><th>依據</th></tr></thead><tbody>${allLevelRows(skill,level)}</tbody></table></div></section>`;
+  const conditional=conditions.map(panel=>`<section class="skill-condition"><h2>${esc(panel.title||panel.axis)}</h2><p class="level-provenance">這張表依「${esc(panel.axis)}」變動，並非技能等級。</p><div class="table-wrap"><table><thead><tr><th>${esc(panel.axis)}</th>${panel.stats.map(s=>`<th>${esc(s.label)}</th>`).join('')}</tr></thead><tbody>${Array.from({length:panel.to-panel.from+1},(_,i)=>`<tr><th>${panel.from+i}</th>${panel.stats.map(s=>`<td>${esc(s.afterText?.[i]??s.after?.[i]??'未記載')}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`).join('');
+  const tables=skill.tables?.length?`<details class="official-change-tables"><summary>官方改版補充表</summary><p class="level-provenance">表頭若列特定等級或數值區間，僅適用於該條件。</p>${skill.tables.map(changeTable).join('')}</details>`:'';
+  const sources=`<section class="skill-detail-sources"><h2>資料來源</h2><div>${job.official?link(job.official,'Artale 官方職業調整'):''}${link(reference,'阿泰爾工具箱逐級參考')}${link('https://kafuffu20.com/artale/skills/','楓情報技能參考')}</div><p>參考值尚未以當前遊戲逐項核對；未列出的效果不推定為零。</p></section>`;
+  return `<div class="skill-detail" data-skill-key="${esc(job.id+'~'+skill.id)}">${profile}${meta}${picker}${inspector}${all}${conditional}${tables}${sources}</div>`;
 }
 
 export function selectSkillLevel(job, skill, level, dialog) {

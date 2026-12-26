@@ -91,7 +91,12 @@ export function buildFilterPanel(db, state, searchInput) {
     if (state.page === 'leveling') choices.unshift({ value: '', label: '全部職業' });
     groups += chipGroup('職業大分類', 'family', choices, state, 'family-group');
     const jobs = jobsForFamily(state.family, db);
-    if (jobs.length) {
+    if (state.page === 'skills') {
+      groups += `<div class="job-directory" role="group" aria-label="職業分支">${CLASS_GROUPS.map((group) => {
+        const branches = jobsForFamily(group.name, db).map((j) => ({ value: j.name, label: j.name, royal: /SoulMaster|FlameWizard|WindBreaker|Striker|NightWalker/.test(j.id) }));
+        return chipGroup(group.name + '職業', 'job', branches, state, `job-group ${state.family === group.name ? 'has-current' : ''}`);
+      }).join('')}</div>`;
+    } else if (jobs.length) {
       const branches = jobs.map((j) => ({ value: j.name, label: j.name, royal: /SoulMaster|FlameWizard|WindBreaker|Striker|NightWalker/.test(j.id) }));
       if (state.page === 'leveling') branches.unshift({ value: '', label: '整個系列' });
       groups += chipGroup('職業分支', 'job', branches, state, 'job-group');
@@ -137,7 +142,8 @@ export function buildFilterPanel(db, state, searchInput) {
     maps: '搜尋地圖或怪物，例如：烏魯、化石龍', skills: '搜尋技能或職業，也可以先點選下方分類',
     leveling: '搜尋路線或玩法，例如：魚屋、中央路', articles: '搜尋攻略主題，例如：祝福、閃雷',
   };
-  return `<section class="filter-panel" aria-label="篩選條件"><div class="filter-heading"><span>探索篩選</span><button class="reset" data-action="reset">清除條件 ↺</button></div>${searchInput(placeholders[state.page])}<div class="filter-groups">${groups}</div></section>`;
+  const search = searchInput(placeholders[state.page]);
+  return `<section class="filter-panel ${state.page === 'skills' ? 'skills-filter' : ''}" aria-label="篩選條件"><div class="filter-heading"><span>${state.page === 'skills' ? '選擇你的職業' : '分類與篩選'}</span><button class="reset" data-action="reset">清除條件 ↺</button></div>${state.page === 'skills' ? '' : search}<div class="filter-groups">${groups}</div>${state.page === 'skills' ? search : ''}</section>`;
 }
 
 export function changeChip(state, key, value, db) {
@@ -146,6 +152,11 @@ export function changeChip(state, key, value, db) {
   if (key === 'family') {
     const jobs = jobsForFamily(value, db);
     state.job = state.page === 'skills' ? (jobs[0]?.name || '') : '';
+    state.tier = '';
+    state.sourceStatus = '';
+  }
+  if (key === 'job') {
+    if (value) state.family = classGroupFor(value, db)?.name || '';
     state.tier = '';
     state.sourceStatus = '';
   }
